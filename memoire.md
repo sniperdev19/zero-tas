@@ -59,6 +59,7 @@
 | 10/12/2026 | Base de données : **MySQL 8** (8.0.31 en local, port 3306). |
 | 10/12/2026 | Les écarts entre maquettes et documents sont **corrigés au fur et à mesure**, au moment de coder l'écran concerné. |
 | 10/12/2026 | Connexion web : case « Se souvenir de cet appareil » **retirée** (code SMS à chaque session, `securite.md` §1). « Mot de passe oublié » pas encore proposé. |
+| 10/12/2026 | Carte mobile : **Leaflet dans une WebView** (`react-native-webview`) à la place de `react-native-maps`, dont les tuiles étaient refusées (403) par OpenStreetMap. Leaflet est embarqué dans l'application (`npm run leaflet`). |
 
 ## 5. Points ouverts à valider
 
@@ -75,6 +76,18 @@
 11. **Absents du schéma** : remarque et photo sur une étape (agent/05 et 06), chef d'équipe (web/10), changement de mot de passe obligatoire à la première connexion (`securite.md` §1).
 12. **Distance parcourue** (agent/07) : suppose un suivi GPS, hors périmètre v1.
 13. **Scores des maquettes** non conformes à la formule (SIG-00044, 00056, 00057) : la formule de `architecture.md` fait foi.
+
+Hypothèses prises en phase 2, à confirmer :
+
+14. **Inscription** : nom et prénoms restent vides à la première connexion ; l'habitant les ajoute depuis son profil.
+15. **Photos des autres** : visibles seulement une fois le tas modéré (`valide` ou `assigne`).
+16. **Confirmation** : on ne confirme pas son propre signalement ; la notification ne nomme pas le voisin (la maquette habitant/11 affiche un nom).
+17. **Connexion SMS** : réservée aux habitants ; le lien « connexion agent » est masqué jusqu'à la phase 4.
+18. **Photo de la galerie** (maquette habitant/05) : la position enregistrée est celle du téléphone à l'envoi, pas celle de la prise de vue. À garder ?
+19. **Supprimer mon compte** (maquette habitant/12) : pas encore fait ; demande un compte « Anonyme » dans la base (migration).
+20. **Tuiles de carte en production** : `tile.openstreetmap.org` convient aux essais et à un faible trafic ; fournisseur de tuiles à choisir.
+21. **Texte de confidentialité et conditions** : version provisoire dans l'application, à rédiger et faire valider.
+22. **npm audit (mobile)** : 3 alertes modérées dans l'outillage d'Expo (`@expo/fingerprint` → `minimatch`) ; le seul correctif proposé redescend à Expo 52. À revoir à la prochaine mise à jour d'Expo.
 
 ## 6. Données de contrôle (tests de référence)
 
@@ -132,3 +145,4 @@ SIG-2026-00055 (validé, Dioulakro) est en 6.8300, -5.2700. Un nouveau signaleme
 |---|---|---|---|
 | 10/12/2026 | Claude (dossier) | Création du dossier : mémoire, agents, architecture, base de données (19 tables, script testé sur MariaDB 10.11), cycle, phases, sécurité, 34 maquettes (14 web, 12 habitant, 8 agent). | Phase 1 : socle PHP MVC + base de données (voir `phase.md`). |
 | 10/12/2026 | Claude Code | Phase 1 : base chargée sur MySQL 8 ; script déplacé dans `backend/database/` ; socle MVC, middlewares, `AuditService`, `GET /api/v1/referentiels`, connexion web (mot de passe + SMS simulé), `bin/cron.php init-admin` ; 18 tests PHPUnit OK. | Reste de la phase 0 (Git, VPS de test, projet Expo) et validation sur VPS ; puis phase 2. |
+| 10/12/2026 | Claude Code | Phase 2 : services Photo, Quartier, Doublon, Priorité, Signalement ; routes habitant ; connexion SMS ; application Expo (écrans habitant 01–12) ; 33 tests PHPUnit OK, types et export Android OK. Pas encore essayé sur un téléphone. Push reporté à la phase 5. | Essai sur téléphone, « Supprimer mon compte », puis phase 3. |

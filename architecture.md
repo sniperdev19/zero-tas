@@ -10,7 +10,7 @@
 | Base de données | MySQL 8 ou MariaDB 10.6+ | `utf8mb4_unicode_ci` |
 | Back-office web | Vues PHP + CSS maison, **Leaflet** (carte OSM), **Chart.js** (graphiques) | Leaflet 1.9, Chart.js 4 |
 | Mobile | **React Native avec Expo** (une app, deux espaces : habitant et agent) | Expo SDK stable |
-| Modules mobiles | `expo-camera`, `expo-location`, `expo-notifications`, `expo-secure-store`, `expo-image-manipulator`, `react-native-maps` | — |
+| Modules mobiles | `expo-camera`, `expo-location`, `expo-notifications`, `expo-secure-store`, `expo-image-manipulator`, `react-native-webview` (carte Leaflet) | — |
 | Services externes | SMS (fournisseur à choisir), Expo Push, tuiles OpenStreetMap, OSRM (option) | — |
 | Hébergement | **VPS de test** + **VPS de production** (Ubuntu 24.04 LTS) | — |
 
@@ -96,6 +96,7 @@ zero-tas/
 | POST | `/signalements` | habitant | Crée un signalement (multipart : photo + champs). 201. |
 | GET | `/signalements/miens` | habitant | Liste paginée de ses signalements. |
 | GET | `/signalements/{id}` | habitant (auteur) | Détail + historique des statuts. 404 si autre auteur. |
+| GET | `/signalements/{id}/photo?type=avant\|apres` | habitant | La sienne, ou la photo avant d'un tas ouvert déjà validé. |
 | POST | `/signalements/{id}/confirmer` | habitant | « Toujours là » (une fois par habitant). |
 | GET | `/signalements/proches?lat=&lng=` | habitant | Signalements ouverts à moins de 500 m (carte de l'accueil). |
 | GET | `/agent/tournee-du-jour` | agent | Tournée de son équipe, étapes ordonnées. |
@@ -103,7 +104,7 @@ zero-tas/
 | POST | `/agent/etapes/{id}/fait` | agent | Photo après obligatoire → étape `fait`, signalement `ramasse`. |
 | POST | `/agent/etapes/{id}/impossible` | agent | Motif obligatoire → étape `impossible`, signalement `impossible`. |
 | POST | `/agent/tournees/{id}/terminer` | agent | Clôture la tournée. |
-| GET | `/notifications` · POST `/notifications/{id}/lu` | connecté | Notifications de l'utilisateur. |
+| GET | `/notifications` · POST `/notifications/{id}/lu` · POST `/notifications/lu` (tout lire) | connecté | Notifications de l'utilisateur. |
 | POST | `/appareils` | connecté | Enregistre le jeton push. |
 
 Format des réponses : `{ "ok": true, "data": … }` ou `{ "ok": false, "erreur": { "code": "…", "message": "…", "champs": {…} } }`.

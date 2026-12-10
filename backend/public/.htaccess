@@ -10,3 +10,14 @@ DirectoryIndex index.php
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [QSA,L]
 </IfModule>
+
+<Files ".user.ini">
+    Require all denied
+</Files>
+
+# PHP en module Apache (WAMP) ignore .user.ini : memes limites ici, pour ce projet seul.
+<IfModule php_module>
+    php_value upload_max_filesize 6M
+    php_value post_max_size 8M
+    php_value memory_limit 256M
+</IfModule>

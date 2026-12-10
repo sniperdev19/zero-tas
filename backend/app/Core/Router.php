@@ -18,6 +18,11 @@ final class Router
         $this->ajouter('POST', $motif, $action, $filtres);
     }
 
+    public function patch(string $motif, array $action, array $filtres = []): void
+    {
+        $this->ajouter('PATCH', $motif, $action, $filtres);
+    }
+
     public function ajouter(string $methode, string $motif, array $action, array $filtres = []): void
     {
         // {id} n'accepte que des chiffres, les autres parametres un segment simple.

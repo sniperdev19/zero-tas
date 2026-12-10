@@ -10,6 +10,29 @@ final class JetonApi
 {
     private const DUREE_JOURS = 30;
 
+    /** Le jeton en clair n'est renvoye qu'ici, une seule fois. */
+    public static function creer(int $utilisateurId, string $appareil): string
+    {
+        $jeton = bin2hex(random_bytes(32));
+        Database::requete(
+            'INSERT INTO jetons_api (utilisateur_id, jeton_hash, appareil, expire_le, cree_le) VALUES (?, ?, ?, ?, ?)',
+            [
+                $utilisateurId, hash('sha256', $jeton), $appareil,
+                gmdate('Y-m-d H:i:s', time() + self::DUREE_JOURS * 86400), gmdate('Y-m-d H:i:s'),
+            ]
+        );
+
+        return $jeton;
+    }
+
+    public static function revoquer(string $jeton): void
+    {
+        Database::requete(
+            'UPDATE jetons_api SET revoque_le = ? WHERE jeton_hash = ? AND revoque_le IS NULL',
+            [gmdate('Y-m-d H:i:s'), hash('sha256', $jeton)]
+        );
+    }
+
     /** Utilisateur du jeton valide, avec prolongation de 30 jours glissants. */
     public static function utilisateur(string $jeton): ?array
     {

@@ -21,6 +21,55 @@ final class Utilisateur
         return Database::requete(self::SELECT . ' WHERE u.email = ?', [$email])->fetch() ?: null;
     }
 
+    public static function parTelephone(string $telephone): ?array
+    {
+        return Database::requete(self::SELECT . ' WHERE u.telephone = ?', [$telephone])->fetch() ?: null;
+    }
+
+    public static function creerHabitant(string $telephone): int
+    {
+        $maintenant = gmdate('Y-m-d H:i:s');
+        Database::requete(
+            "INSERT INTO utilisateurs (role_id, nom, prenoms, telephone, consentement_le, cree_le)
+             SELECT id, '', '', ?, ?, ? FROM roles WHERE code = 'habitant'",
+            [$telephone, $maintenant, $maintenant]
+        );
+
+        return (int) Database::pdo()->lastInsertId();
+    }
+
+    public static function consentir(int $id): void
+    {
+        Database::requete(
+            'UPDATE utilisateurs SET consentement_le = ? WHERE id = ? AND consentement_le IS NULL',
+            [gmdate('Y-m-d H:i:s'), $id]
+        );
+    }
+
+    public static function modifierProfil(int $id, array $champs): void
+    {
+        foreach (array_intersect_key($champs, ['nom' => 1, 'prenoms' => 1, 'quartier_id' => 1]) as $colonne => $valeur) {
+            Database::requete("UPDATE utilisateurs SET $colonne = ? WHERE id = ?", [$valeur, $id]);
+        }
+    }
+
+    public static function verrouiller(int $id): void
+    {
+        Database::requete('SELECT id FROM utilisateurs WHERE id = ? FOR UPDATE', [$id]);
+    }
+
+    /** Superviseurs actifs d'une commune (tous si la position est hors zone). */
+    public static function superviseurs(?int $communeId): array
+    {
+        $sql = "SELECT u.id FROM utilisateurs u JOIN roles r ON r.id = u.role_id
+                WHERE r.code = 'superviseur' AND u.statut = 'actif'";
+
+        return Database::requete(
+            $sql . ($communeId === null ? '' : ' AND u.commune_id = ?'),
+            $communeId === null ? [] : [$communeId]
+        )->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
     /** Compte l'echec et verrouille au 5e. */
     public static function compterEchec(int $id, int $max, int $minutes): void
     {

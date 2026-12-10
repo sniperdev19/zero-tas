@@ -32,7 +32,7 @@ Les écrans et la carte du back-office ne sont pas tous codés : voir l'avanceme
 | Phase | Contenu | État |
 |---|---|---|
 | 1 | Socle backend et base de données | Fait en local, à valider sur un serveur de test |
-| 2 | Signalement côté habitant | En cours |
+| 2 | Signalement côté habitant | Codé, à essayer sur un téléphone |
 | 3 | Back-office : validation et carte | À venir |
 | 4 | Tournées et application agent | À venir |
 | 5 | Notifications, statistiques, administration | À venir |
@@ -40,7 +40,7 @@ Les écrans et la carte du back-office ne sont pas tous codés : voir l'avanceme
 
 ## Démarrer
 
-Voir [backend/README.md](backend/README.md) pour l'installation, le lancement et les tests.
+Voir [backend/README.md](backend/README.md) pour le serveur et ses tests, [mobile/README.md](mobile/README.md) pour l'application.
 
 ## Documentation
 

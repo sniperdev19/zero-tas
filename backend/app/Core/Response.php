@@ -27,6 +27,11 @@ final class Response
         );
     }
 
+    public static function image(string $contenu): self
+    {
+        return new self($contenu, 200, ['Content-Type' => 'image/jpeg']);
+    }
+
     public static function succes(mixed $donnees, int $statut = 200): self
     {
         return self::json(['ok' => true, 'data' => $donnees], $statut);

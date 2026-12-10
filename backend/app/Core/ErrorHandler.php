@@ -41,7 +41,7 @@ final class ErrorHandler
         }
 
         if ($api) {
-            return Response::erreur($statut, $code, $message);
+            return Response::erreur($statut, $code, $message, $e instanceof HttpException ? $e->champs : []);
         }
 
         return Response::html(View::rendre('errors/error', [

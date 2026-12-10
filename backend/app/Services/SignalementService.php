@@ -1,0 +1,274 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Database;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Models\Photo;
+use App\Models\Referentiel;
+use App\Models\Signalement;
+use App\Models\Utilisateur;
+
+final class SignalementService
+{
+    private const RAYON_PROCHES_M = 500;
+    private const PARAMETRES_PRIORITE = [
+        'priorite_points_par_jour', 'priorite_plafond_jours', 'priorite_points_confirmation',
+        'priorite_plafond_confirmations', 'priorite_bonus_taille',
+    ];
+
+    public function __construct(
+        private readonly PhotoService $photos = new PhotoService(),
+        private readonly PrioriteService $priorite = new PrioriteService(),
+        private readonly NotificationService $notifications = new NotificationService(),
+        private readonly AuditService $audit = new AuditService()
+    ) {
+    }
+
+    /** Les champs sont deja valides par le controleur. */
+    public function creer(array $habitant, array $champs, string $photo, Request $requete): array
+    {
+        $type = Referentiel::typeDechet((int) $champs['type_dechet_id'])
+            ?? throw HttpException::validation(['type_dechet_id' => 'Type de déchets inconnu.']);
+        $max = (int) Referentiel::parametres(['max_signalements_jour'])['max_signalements_jour'];
+        // Premier controle pour ne pas traiter une photo inutile ; recontrole sous verrou.
+        $this->verifierLimite((int) $habitant['id'], $max);
+
+        $fichier = $this->photos->enregistrer($photo);
+        for ($essai = 1; ; $essai++) {
+            try {
+                return $this->inserer($habitant, $champs, $type, $fichier, $max, $requete);
+            } catch (\Throwable $e) {
+                // Deux creations simultanees (interblocage ou reference prise) : on rejoue une fois.
+                $conflit = $e instanceof \PDOException && in_array($e->errorInfo[1] ?? 0, [1062, 1213], true);
+                if ($conflit && $essai === 1) {
+                    continue;
+                }
+                $this->photos->supprimer($fichier['chemin']);
+                throw $e;
+            }
+        }
+    }
+
+    public function confirmer(array $habitant, int $id, Request $requete): array
+    {
+        return Database::transaction(function () use ($habitant, $id, $requete): array {
+            $habitantId = (int) $habitant['id'];
+            $s = Signalement::parId($id, true);
+            // Rejete ou doublon : on ne revele rien.
+            if ($s === null || in_array($s['statut'], ['rejete', 'doublon'], true)) {
+                throw HttpException::introuvable();
+            }
+            if (!in_array($s['statut'], Signalement::OUVERTS, true)) {
+                throw HttpException::regleMetier('Ce tas n\'est plus à confirmer.');
+            }
+            if ((int) $s['habitant_id'] === $habitantId) {
+                throw HttpException::regleMetier('Tu ne peux pas confirmer ton propre signalement.');
+            }
+            if (Signalement::aConfirme($id, $habitantId)) {
+                throw HttpException::regleMetier('Tu as déjà confirmé ce tas.');
+            }
+
+            Signalement::ajouterConfirmation($id, $habitantId);
+            $nombre = (int) $s['nb_confirmations'] + 1;
+            $score = $this->priorite->calculer(
+                ['nb_confirmations' => $nombre] + $s,
+                Referentiel::parametres(self::PARAMETRES_PRIORITE)
+            );
+            Signalement::definirScore($id, $score);
+
+            $this->audit->enregistrer(
+                'signalement.confirmer',
+                'signalements',
+                $id,
+                apres: ['nb_confirmations' => $nombre, 'score_priorite' => $score],
+                utilisateurId: $habitantId,
+                requete: $requete
+            );
+            // Sans le nom du voisin (securite.md §2).
+            $this->notifications->notifier(
+                [$s['habitant_id']],
+                $id,
+                'Un voisin confirme',
+                "Un voisin a confirmé que le tas {$s['reference']} est toujours là."
+            );
+
+            return ['nb_confirmations' => $nombre];
+        });
+    }
+
+    /** Detail reserve a l'auteur : tout autre compte recoit 404. */
+    public function detail(array $habitant, int $id): array
+    {
+        $s = Signalement::parId($id);
+        if ($s === null || (int) $s['habitant_id'] !== (int) $habitant['id']) {
+            throw HttpException::introuvable();
+        }
+        $tournee = $s['statut'] === 'assigne' ? Signalement::tourneeActive($id) : null;
+
+        return $this->resume($s) + [
+            'repere' => $s['repere'],
+            'commentaire' => $s['commentaire'],
+            'motif' => in_array($s['statut'], ['rejete', 'impossible'], true) ? $s['motif_rejet'] : null,
+            'nb_confirmations' => (int) $s['nb_confirmations'],
+            'photos' => Photo::types($id),
+            'tournee' => $tournee,
+            'historique' => array_map(fn (array $h): array => [
+                'statut' => $h['nouveau_statut'],
+                'commentaire' => $h['commentaire'],
+                'le' => $this->iso($h['cree_le']),
+            ], Signalement::historique($id)),
+        ];
+    }
+
+    public function miens(array $habitant, int $page, int $parPage = 20): array
+    {
+        $totaux = Signalement::totauxHabitant((int) $habitant['id']);
+
+        return [
+            'signalements' => array_map(
+                $this->resume(...),
+                Signalement::deHabitant((int) $habitant['id'], $parPage, ($page - 1) * $parPage)
+            ),
+            'page' => $page,
+            'pages' => max(1, (int) ceil($totaux['total'] / $parPage)),
+            'totaux' => $totaux,
+        ];
+    }
+
+    /** Tas ouverts autour de l'habitant : aucune donnee sur les auteurs. */
+    public function proches(array $habitant, float $lat, float $lng): array
+    {
+        return array_map(
+            fn (array $s): array => $this->public($s, (int) $habitant['id']),
+            array_slice(Signalement::ouvertsAutour($lat, $lng, self::RAYON_PROCHES_M), 0, 50)
+        );
+    }
+
+    public function doublons(array $habitant, float $lat, float $lng): array
+    {
+        $quartier = (new QuartierService())->trouver($lat, $lng);
+
+        return [
+            'quartier' => $quartier === null ? null : ['id' => (int) $quartier['id'], 'nom' => $quartier['nom']],
+            'doublons' => array_map(
+                fn (array $s): array => $this->public($s, (int) $habitant['id']),
+                (new DoublonService())->chercher($lat, $lng)
+            ),
+        ];
+    }
+
+    /** Photo : la sienne, ou la photo avant d'un tas ouvert deja modere. */
+    public function photo(array $habitant, int $id, string $type): string
+    {
+        $s = Signalement::parId($id);
+        $autorise = $s !== null && (
+            (int) $s['habitant_id'] === (int) $habitant['id']
+            || ($type === 'avant' && in_array($s['statut'], ['valide', 'assigne'], true))
+        );
+        $photo = $autorise ? Photo::dernier($id, $type) : null;
+
+        return ($photo === null ? null : $this->photos->lire($photo['chemin'])) ?? throw HttpException::introuvable();
+    }
+
+    private function verifierLimite(int $habitantId, int $max): void
+    {
+        // Dates en UTC, qui est aussi l'heure d'Abidjan.
+        if (Signalement::nombreDepuis($habitantId, gmdate('Y-m-d 00:00:00')) >= $max) {
+            throw HttpException::regleMetier("Limite atteinte : $max signalements par jour.");
+        }
+    }
+
+    private function inserer(array $habitant, array $c, array $type, array $fichier, int $max, Request $requete): array
+    {
+        return Database::transaction(function () use ($habitant, $c, $type, $fichier, $max, $requete): array {
+            $habitantId = (int) $habitant['id'];
+            Utilisateur::verrouiller($habitantId);
+            $this->verifierLimite($habitantId, $max);
+
+            $lat = round((float) $c['latitude'], 6);
+            $lng = round((float) $c['longitude'], 6);
+            $quartier = (new QuartierService())->trouver($lat, $lng);
+            $annee = (int) gmdate('Y');
+            $reference = sprintf('SIG-%d-%05d', $annee, Signalement::dernierNumero($annee) + 1);
+            $creeLe = gmdate('Y-m-d H:i:s');
+
+            $id = Signalement::inserer([
+                'reference' => $reference,
+                'habitant_id' => $habitantId,
+                'quartier_id' => $quartier['id'] ?? null,
+                'type_dechet_id' => $type['id'],
+                'latitude' => $lat,
+                'longitude' => $lng,
+                'precision_m' => $c['precision_m'],
+                'repere' => $c['repere'],
+                'commentaire' => $c['commentaire'],
+                'taille' => $c['taille'],
+                'score_priorite' => $this->priorite->calculer(
+                    [
+                        'cree_le' => $creeLe,
+                        'nb_confirmations' => 0,
+                        'poids_priorite' => $type['poids_priorite'],
+                        'taille' => $c['taille'],
+                    ],
+                    Referentiel::parametres(self::PARAMETRES_PRIORITE)
+                ),
+                'cree_le' => $creeLe,
+            ]);
+            Photo::inserer($id, 'avant', $fichier, $habitantId);
+            Signalement::historiser($id, null, 'en_attente', $habitantId);
+            $this->audit->enregistrer(
+                'signalement.creer',
+                'signalements',
+                $id,
+                apres: ['reference' => $reference, 'statut' => 'en_attente'],
+                utilisateurId: $habitantId,
+                requete: $requete
+            );
+            $this->notifications->notifier(
+                Utilisateur::superviseurs(isset($quartier['commune_id']) ? (int) $quartier['commune_id'] : null),
+                $id,
+                'Nouveau signalement',
+                'Nouveau signalement ' . ($quartier === null ? 'hors zone' : 'à ' . $quartier['nom']) . " ($reference)."
+            );
+
+            return $this->resume(Signalement::parId($id));
+        });
+    }
+
+    private function resume(array $s): array
+    {
+        return [
+            'id' => (int) $s['id'],
+            'reference' => $s['reference'],
+            'statut' => $s['statut'],
+            'type' => $s['type_libelle'],
+            'couleur_hex' => $s['couleur_hex'],
+            'taille' => $s['taille'],
+            'quartier' => $s['quartier'],
+            'latitude' => (float) $s['latitude'],
+            'longitude' => (float) $s['longitude'],
+            'cree_le' => $this->iso($s['cree_le']),
+        ];
+    }
+
+    private function public(array $s, int $habitantId): array
+    {
+        $mien = (int) $s['habitant_id'] === $habitantId;
+
+        return $this->resume($s) + [
+            'distance_m' => (int) round($s['distance_m']),
+            'a_photo' => $mien || in_array($s['statut'], ['valide', 'assigne'], true),
+            'est_le_mien' => $mien,
+            'deja_confirme' => Signalement::aConfirme((int) $s['id'], $habitantId),
+        ];
+    }
+
+    private function iso(string $date): string
+    {
+        return str_replace(' ', 'T', $date) . 'Z';
+    }
+}

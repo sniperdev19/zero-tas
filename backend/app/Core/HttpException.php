@@ -9,7 +9,8 @@ final class HttpException extends \RuntimeException
     public function __construct(
         public readonly int $statut,
         public readonly string $codeErreur,
-        string $message
+        string $message,
+        public readonly array $champs = []
     ) {
         parent::__construct($message);
     }
@@ -27,6 +28,12 @@ final class HttpException extends \RuntimeException
     public static function introuvable(): self
     {
         return new self(404, 'introuvable', 'Ressource introuvable.');
+    }
+
+    /** @param array<string, string> $champs */
+    public static function validation(array $champs): self
+    {
+        return new self(422, 'validation', 'Certains champs sont invalides.', $champs);
     }
 
     public static function regleMetier(string $message): self

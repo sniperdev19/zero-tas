@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\HttpException;
 use App\Core\Request;
 use App\Models\CodeOtp;
+use App\Models\JetonApi;
 use App\Models\Referentiel;
 use App\Models\Utilisateur;
 
@@ -97,6 +98,55 @@ final class AuthService
         );
 
         return true;
+    }
+
+    /**
+     * Connexion habitant sans mot de passe. La reponse est la meme pour un compte
+     * qui ne peut pas se connecter ainsi (agent, superviseur, suspendu) : rien n'est envoye.
+     * Retourne la duree de validite du code en secondes.
+     */
+    public function demanderCodeHabitant(string $telephone, Request $requete): int
+    {
+        $u = Utilisateur::parTelephone($telephone);
+        if ($u === null || ($u['role'] === 'habitant' && $u['statut'] === 'actif')) {
+            $this->envoyerCode($telephone, $requete->ip);
+        }
+
+        return (int) (Referentiel::parametres(['otp_duree_minutes'])['otp_duree_minutes'] ?? 5) * 60;
+    }
+
+    /** @return array{jeton: string, utilisateur_id: int}|null */
+    public function connecterHabitant(string $telephone, string $code, Request $requete): ?array
+    {
+        $u = Utilisateur::parTelephone($telephone);
+        $otp = CodeOtp::dernier($telephone);
+
+        if (($u !== null && ($u['role'] !== 'habitant' || $u['statut'] !== 'actif'))
+            || $otp === null
+            || !CodeOtp::consommerEssai((int) $otp['id'], self::MAX_ESSAIS_CODE)
+            || !password_verify($code, $otp['code_hash'])
+            || !CodeOtp::marquerUtilise((int) $otp['id'])
+        ) {
+            $this->audit->enregistrer('auth.echec', 'utilisateurs', $u['id'] ?? null, requete: $requete);
+
+            return null;
+        }
+
+        $id = $u === null ? Utilisateur::creerHabitant($telephone) : (int) $u['id'];
+        Utilisateur::consentir($id);
+        Utilisateur::connexionReussie($id);
+        $this->audit->enregistrer(
+            $u === null ? 'utilisateur.creer' : 'auth.connexion',
+            'utilisateurs',
+            $id,
+            utilisateurId: $id,
+            requete: $requete
+        );
+
+        return [
+            'jeton' => JetonApi::creer($id, mb_substr(mb_scrub($requete->entete('user-agent')), 0, 120)),
+            'utilisateur_id' => $id,
+        ];
     }
 
     public function hacherMotDePasse(string $motDePasse): string

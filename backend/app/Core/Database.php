@@ -36,6 +36,29 @@ final class Database
         return self::$pdo;
     }
 
+    /** Transaction ; imbriquee dans une autre, elle devient un point de reprise. */
+    public static function transaction(callable $travail): mixed
+    {
+        static $niveau = 0;
+        $pdo = self::pdo();
+        $point = $pdo->inTransaction() ? 'sp_' . ++$niveau : null;
+        $point === null ? $pdo->beginTransaction() : $pdo->exec("SAVEPOINT $point");
+
+        try {
+            $resultat = $travail();
+            $point === null ? $pdo->commit() : $pdo->exec("RELEASE SAVEPOINT $point");
+
+            return $resultat;
+        } catch (\Throwable $e) {
+            // Apres un interblocage, MySQL a deja annule la transaction.
+            try {
+                $point === null ? $pdo->rollBack() : $pdo->exec("ROLLBACK TO SAVEPOINT $point");
+            } catch (\PDOException) {
+            }
+            throw $e;
+        }
+    }
+
     public static function requete(string $sql, array $params = []): \PDOStatement
     {
         $statement = self::pdo()->prepare($sql);
