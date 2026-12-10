@@ -1,0 +1,74 @@
+@font-face { font-family: 'Poppins'; font-weight: 400; font-display: swap; src: url('../fonts/poppins-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2192, U+2212; }
+@font-face { font-family: 'Poppins'; font-weight: 400; font-display: swap; src: url('../fonts/poppins-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-024F, U+1E00-1EFF, U+2020, U+20A0-20AB; }
+@font-face { font-family: 'Poppins'; font-weight: 600; font-display: swap; src: url('../fonts/poppins-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2192, U+2212; }
+@font-face { font-family: 'Poppins'; font-weight: 600; font-display: swap; src: url('../fonts/poppins-latin-ext-600-normal.woff2') format('woff2'); unicode-range: U+0100-024F, U+1E00-1EFF, U+2020, U+20A0-20AB; }
+@font-face { font-family: 'Poppins'; font-weight: 700; font-display: swap; src: url('../fonts/poppins-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2192, U+2212; }
+@font-face { font-family: 'Poppins'; font-weight: 700; font-display: swap; src: url('../fonts/poppins-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-024F, U+1E00-1EFF, U+2020, U+20A0-20AB; }
+
+:root {
+    --vert: #00965A;
+    --vert-fonce: #07603f;
+    --vert-pale: #e3f4ec;
+    --orange: #F08714;
+    --rouge: #c0143a;
+    --encre: #1b1d22;
+    --gris: #667080;
+    --bord: #e5e7eb;
+    --fond: #f5f6f8;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.55 'Poppins', system-ui, sans-serif; color: var(--encre); background: #fff; }
+h1 { margin: 0 0 4px; font-size: 30px; line-height: 1.25; }
+a { color: var(--vert-fonce); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+.marque { display: flex; align-items: center; gap: 10px; }
+.marque p { margin: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.marque strong { font-size: 22px; }
+.marque span { font-size: 13px; opacity: .8; }
+
+/* Connexion (maquette web/01) */
+.auth { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+.auth-visuel { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 56px 64px; color: #fff; background: linear-gradient(165deg, #07603f, #1f8f62); }
+.accroche h2 { margin: 0 0 16px; font-size: 44px; line-height: 1.15; }
+.accroche > p { max-width: 520px; margin: 0; font-size: 17px; opacity: .9; }
+.chiffres { display: flex; flex-wrap: wrap; gap: 28px; margin: 44px 0 0; }
+.chiffres div { display: flex; flex-direction: column; }
+.chiffres dd { margin: 0; font-size: 30px; font-weight: 700; }
+.chiffres dt { font-size: 13px; opacity: .8; }
+.auth-panneau { display: flex; align-items: center; justify-content: center; padding: 32px; }
+.auth-boite { width: 100%; max-width: 420px; }
+.sous-titre { margin: 0 0 28px; color: var(--gris); }
+
+label { display: block; margin: 18px 0 6px; font-size: 12px; font-weight: 600; color: var(--gris); }
+input { width: 100%; height: 50px; padding: 0 16px; font: inherit; color: inherit; border: 1px solid var(--bord); border-radius: 10px; }
+input.code { font-size: 24px; letter-spacing: .4em; text-align: center; }
+.champ-secret { position: relative; }
+.champ-secret input { padding-right: 96px; }
+.champ-secret button { position: absolute; top: 9px; right: 8px; height: 32px; padding: 0 10px; font: 600 12px 'Poppins', system-ui, sans-serif; color: var(--gris); background: var(--fond); border: 0; border-radius: 8px; cursor: pointer; }
+.bouton { width: 100%; height: 52px; margin-top: 26px; font: 700 16px 'Poppins', system-ui, sans-serif; color: #fff; background: var(--vert); border: 0; border-radius: 10px; cursor: pointer; }
+.bouton:hover { background: var(--vert-fonce); }
+.info { margin: 28px 0 0; padding: 14px 18px; font-size: 13px; background: var(--vert-pale); border-radius: 12px; }
+.alerte { padding: 12px 16px; color: var(--rouge); background: #fce7ec; border-radius: 10px; }
+.erreur { margin: 6px 0 0; font-size: 12px; color: var(--rouge); }
+.mention { margin: 40px 0 0; font-size: 11px; color: var(--gris); text-align: center; }
+
+/* Back-office */
+body.app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; background: var(--fond); }
+.menu { display: flex; flex-direction: column; gap: 26px; padding: 22px 16px; color: #fff; background: var(--vert-fonce); }
+.menu nav a { display: block; padding: 10px 14px; color: #fff; text-decoration: none; border-radius: 10px; }
+.menu nav a.actif { background: rgb(255 255 255 / .14); }
+.compte { margin-top: auto; padding: 14px; background: rgb(255 255 255 / .1); border-radius: 12px; }
+.compte p { display: flex; flex-direction: column; margin: 0 0 10px; }
+.compte span { font-size: 12px; opacity: .8; }
+.compte button { padding: 6px 12px; font: 600 12px 'Poppins', system-ui, sans-serif; color: var(--vert-fonce); background: #fff; border: 0; border-radius: 8px; cursor: pointer; }
+.page { padding: 28px 32px; }
+.page h1 { font-size: 22px; }
+
+@media (max-width: 860px) {
+    .auth { grid-template-columns: 1fr; }
+    .auth-visuel { padding: 28px 24px; }
+    .accroche { display: none; }
+    body.app { grid-template-columns: 1fr; }
+}

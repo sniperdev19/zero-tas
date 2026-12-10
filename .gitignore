@@ -1,0 +1,6 @@
+backend/.env
+backend/vendor/
+backend/storage/*
+!backend/storage/.gitkeep
+backend/.phpunit.cache/
+mobile/node_modules/

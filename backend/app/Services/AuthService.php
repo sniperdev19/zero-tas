@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Models\CodeOtp;
+use App\Models\Referentiel;
+use App\Models\Utilisateur;
+
+/** Connexion web : email + mot de passe, puis code SMS (securite.md §1). */
+final class AuthService
+{
+    private const MAX_ECHECS = 5;
+    private const VERROU_MINUTES = 15;
+    private const MAX_ESSAIS_CODE = 5;
+    private const MAX_CODES_IP_HEURE = 10;
+    private const MOTS_DE_PASSE_COURANTS = [
+        '1234567890', '0123456789', 'azertyuiop', 'qwertyuiop', 'motdepasse', 'password123',
+        'motdepasse1', 'administrateur', 'yamoussoukro', 'abidjan2026', 'zerotas2026',
+    ];
+
+    public function __construct(
+        private readonly SmsService $sms = new SmsService(),
+        private readonly AuditService $audit = new AuditService()
+    ) {
+    }
+
+    /**
+     * Verifie le mot de passe et envoie le code SMS.
+     * Retourne l'identifiant du compte, ou null (cause volontairement non precisee).
+     */
+    public function verifierMotDePasse(string $email, string $motDePasse, Request $requete): ?int
+    {
+        $u = Utilisateur::parEmail($email);
+        // Hachage factice : meme temps de reponse pour un email inconnu.
+        $correct = password_verify($motDePasse, $u['mot_de_passe'] ?? self::hacheFactice());
+
+        $verrouille = $u !== null && $u['verrouille_jusqua'] !== null
+            && $u['verrouille_jusqua'] > gmdate('Y-m-d H:i:s');
+
+        if ($u === null || !$correct || $verrouille || $u['statut'] !== 'actif' || !$u['acces_web']) {
+            if ($u !== null && !$correct && !$verrouille) {
+                Utilisateur::compterEchec((int) $u['id'], self::MAX_ECHECS, self::VERROU_MINUTES);
+            }
+            $this->audit->enregistrer(
+                'auth.echec',
+                'utilisateurs',
+                $u['id'] ?? null,
+                apres: ['email' => mb_substr(mb_scrub($email), 0, 150)],
+                requete: $requete
+            );
+
+            return null;
+        }
+
+        $this->envoyerCode($u['telephone'], $requete->ip);
+
+        return (int) $u['id'];
+    }
+
+    /** Vrai si le code est bon ; la connexion est alors journalisee. */
+    public function verifierCode(int $utilisateurId, string $code, Request $requete): bool
+    {
+        $u = Utilisateur::parId($utilisateurId);
+        if ($u === null || $u['statut'] !== 'actif' || !$u['acces_web']) {
+            return false;
+        }
+
+        $otp = CodeOtp::dernier($u['telephone']);
+        if ($otp === null
+            || !CodeOtp::consommerEssai((int) $otp['id'], self::MAX_ESSAIS_CODE)
+            || !password_verify($code, $otp['code_hash'])
+            || !CodeOtp::marquerUtilise((int) $otp['id'])
+        ) {
+            $this->audit->enregistrer(
+                'auth.echec',
+                'utilisateurs',
+                $utilisateurId,
+                apres: ['etape' => 'code_sms'],
+                requete: $requete
+            );
+
+            return false;
+        }
+
+        Utilisateur::connexionReussie($utilisateurId);
+        $this->audit->enregistrer(
+            'auth.connexion',
+            'utilisateurs',
+            $utilisateurId,
+            apres: ['2fa' => 'sms'],
+            utilisateurId: $utilisateurId,
+            requete: $requete
+        );
+
+        return true;
+    }
+
+    public function hacherMotDePasse(string $motDePasse): string
+    {
+        if (mb_strlen($motDePasse) < 10) {
+            throw HttpException::regleMetier('Le mot de passe doit contenir au moins 10 caractères.');
+        }
+        if (in_array(mb_strtolower($motDePasse), self::MOTS_DE_PASSE_COURANTS, true)) {
+            throw HttpException::regleMetier('Ce mot de passe est trop courant.');
+        }
+
+        return password_hash($motDePasse, PASSWORD_ARGON2ID);
+    }
+
+    private function envoyerCode(string $telephone, string $ip): void
+    {
+        $parametres = Referentiel::parametres(['otp_max_par_heure', 'otp_duree_minutes']);
+
+        if (CodeOtp::envoisRecents('telephone', $telephone) >= (int) ($parametres['otp_max_par_heure'] ?? 3)
+            || CodeOtp::envoisRecents('ip', $ip) >= self::MAX_CODES_IP_HEURE
+        ) {
+            throw HttpException::tropDeRequetes();
+        }
+
+        $minutes = (int) ($parametres['otp_duree_minutes'] ?? 5);
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        CodeOtp::creer($telephone, password_hash($code, PASSWORD_DEFAULT), $minutes, $ip);
+        $this->sms->envoyer($telephone, "Zéro Tas : votre code est $code (valable $minutes min).");
+    }
+
+    private static function hacheFactice(): string
+    {
+        static $hache = null;
+
+        return $hache ??= password_hash(bin2hex(random_bytes(16)), PASSWORD_ARGON2ID);
+    }
+}
