@@ -90,7 +90,7 @@ zero-tas/
 | POST | `/auth/verifier` | public | Vérifie le code, crée le compte habitant si besoin, renvoie le jeton. |
 | POST | `/auth/connexion` | public | Connexion agent : téléphone + mot de passe → jeton. |
 | POST | `/auth/mot-de-passe` | agent | Change le mot de passe, ferme les autres sessions, renvoie un nouveau jeton. |
-| POST | `/auth/deconnexion` | connecté | Révoque le jeton. |
+| POST | `/auth/deconnexion` | connecté | Révoque le jeton ; désactive le jeton push transmis. |
 | GET | `/moi` · PATCH `/moi` | connecté | Profil (nom, prénoms, quartier). |
 | GET | `/referentiels` | connecté | Types de déchets, quartiers, paramètres utiles à l'app. |
 | POST | `/signalements/verifier-doublon` | habitant | Renvoie les signalements ouverts à moins de 30 m. |
@@ -118,6 +118,7 @@ Format des réponses : `{ "ok": true, "data": … }` ou `{ "ok": false, "erreur"
 |---|---|---|
 | `GET/POST /connexion`, `/connexion/code` | public | `web/01-connexion` |
 | `POST /deconnexion` | connecté | — |
+| `GET/POST /mot-de-passe` (obligatoire après un mot de passe provisoire) | connecté | — |
 | `GET /` | superviseur, admin | `web/02-tableau-de-bord` |
 | `GET /signalements` (filtres statut, quartier, type, dates) | superviseur, admin | `web/03-signalements` |
 | `GET /signalements/{id}`, `…/photo` | superviseur, admin | `web/04-detail-signalement` |
@@ -129,10 +130,10 @@ Format des réponses : `{ "ok": true, "data": … }` ou `{ "ok": false, "erreur"
 | `GET /quartiers`, `/quartiers/donnees` ; `POST /quartiers`, `/quartiers/{id}`, `/quartiers/importer` | admin (superviseur en lecture) | `web/09-quartiers` |
 | `GET/POST /equipes`, `POST /equipes/{id}`, `/equipes/{id}/agents` | superviseur, admin | `web/10-equipes` |
 | `POST /agents/{id}/mot-de-passe`, `/agents/{id}/statut` | superviseur, admin | `web/10-equipes` |
-| `GET/POST /utilisateurs` | admin | `web/11-utilisateurs` |
+| `GET/POST /utilisateurs` ; `POST /utilisateurs/{id}`, `…/statut`, `…/mot-de-passe` | admin | `web/11-utilisateurs` |
 | `GET /statistiques` ; `GET /statistiques/export.csv` | superviseur, admin | `web/12-statistiques` |
-| `GET/POST /parametres` (types de déchets, paramètres) | admin | `web/13-parametres` |
-| `GET /journal` | admin | `web/14-journal-audit` |
+| `GET/POST /parametres` ; `POST /parametres/types`, `/parametres/types/{id}` | admin | `web/13-parametres` |
+| `GET /journal` ; `GET /journal/export.csv` | admin | `web/14-journal-audit` |
 
 ## 5. Services métier
 

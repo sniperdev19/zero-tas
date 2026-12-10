@@ -116,7 +116,9 @@ final class HabitantTest extends TestCase
         self::assertSame(35, (int) $ligne);
         foreach (['historique_statuts', 'journal_audit', 'notifications'] as $table) {
             $colonne = $table === 'journal_audit' ? 'entite_id' : 'signalement_id';
-            self::assertSame(1, (int) Database::requete("SELECT COUNT(*) FROM $table WHERE $colonne = ?", [$s['id']])->fetchColumn(), $table);
+            // Notifications : une au superviseur, une a l'habitant (« Signalement envoye »).
+            $attendu = $table === 'notifications' ? 2 : 1;
+            self::assertSame($attendu, (int) Database::requete("SELECT COUNT(*) FROM $table WHERE $colonne = ?", [$s['id']])->fetchColumn(), $table);
         }
 
         $suivant = $this->data($this->signaler($this->jeton(self::ANGE)));

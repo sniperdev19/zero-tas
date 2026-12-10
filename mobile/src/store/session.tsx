@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 import { definirJeton, quandSessionExpire } from '../api/client';
 import { deconnexion, moi, type Utilisateur } from '../api/endpoints';
+import { jetonPush, oublierPush } from '../push';
 
 const CLE = 'zerotas_jeton';
 // Role et identifiant : un agent sans reseau doit retrouver son ecran et sa file d'envoi.
@@ -42,6 +43,7 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
     setCompte(null);
     await SecureStore.deleteItemAsync(CLE);
     await SecureStore.deleteItemAsync(CLE_COMPTE);
+    await oublierPush();
   }, []);
 
   const rafraichir = useCallback(async () => {
@@ -71,7 +73,7 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
   }, [retenir]);
 
   const deconnecter = useCallback(async () => {
-    await deconnexion().catch(() => {});
+    await deconnexion(await jetonPush()).catch(() => {});
     await oublier();
   }, [oublier]);
 

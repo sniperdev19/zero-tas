@@ -10,6 +10,11 @@ use App\Controllers\Api\ReferentielController;
 use App\Controllers\Api\SignalementController;
 use App\Controllers\Web\AuthController;
 use App\Controllers\Web\CarteController;
+use App\Controllers\Web\JournalController;
+use App\Controllers\Web\MotDePasseController;
+use App\Controllers\Web\ParametreController;
+use App\Controllers\Web\StatistiqueController;
+use App\Controllers\Web\UtilisateurController;
 use App\Controllers\Web\QuartierController;
 use App\Controllers\Web\SignalementController as SignalementWebController;
 use App\Controllers\Web\DashboardController;
@@ -44,6 +49,7 @@ return static function (Router $router): void {
     $router->get('/api/v1/moi', [ProfilController::class, 'voir'], $connecte);
     $router->patch('/api/v1/moi', [ProfilController::class, 'modifier'], $connecte);
     $router->get('/api/v1/notifications', [NotificationController::class, 'index'], $connecte);
+    $router->post('/api/v1/appareils', [NotificationController::class, 'enregistrerAppareil'], $connecte);
     $router->post('/api/v1/notifications/lu', [NotificationController::class, 'toutLire'], $connecte);
     $router->post('/api/v1/notifications/{id}/lu', [NotificationController::class, 'lire'], $connecte);
 
@@ -63,6 +69,9 @@ return static function (Router $router): void {
     $router->get('/connexion/code', [AuthController::class, 'formulaireCode']);
     $router->post('/connexion/code', [AuthController::class, 'verifierCode'], ['debit:auth']);
     $router->post('/deconnexion', [AuthController::class, 'deconnecter'], ['auth.web']);
+
+    $router->get('/mot-de-passe', [MotDePasseController::class, 'formulaire'], ['auth.web', 'debit:web']);
+    $router->post('/mot-de-passe', [MotDePasseController::class, 'changer'], ['auth.web', 'debit:auth']);
 
     // Lecture : superviseur (sa commune) et admin. Decisions : superviseur. Quartiers : admin.
     $lecture = ['auth.web', 'role:superviseur,admin', 'debit:web'];
@@ -96,4 +105,17 @@ return static function (Router $router): void {
     $router->post('/quartiers', [QuartierController::class, 'ajouter'], $admin);
     $router->post('/quartiers/importer', [QuartierController::class, 'importer'], $admin);
     $router->post('/quartiers/{id}', [QuartierController::class, 'modifier'], $admin);
+    $router->get('/statistiques', [StatistiqueController::class, 'index'], $lecture);
+    $router->get('/statistiques/export.csv', [StatistiqueController::class, 'exporter'], $lecture);
+    $router->get('/utilisateurs', [UtilisateurController::class, 'index'], $admin);
+    $router->post('/utilisateurs', [UtilisateurController::class, 'creer'], $admin);
+    $router->post('/utilisateurs/{id}', [UtilisateurController::class, 'modifier'], $admin);
+    $router->post('/utilisateurs/{id}/statut', [UtilisateurController::class, 'statut'], $admin);
+    $router->post('/utilisateurs/{id}/mot-de-passe', [UtilisateurController::class, 'motDePasse'], $admin);
+    $router->get('/parametres', [ParametreController::class, 'index'], $admin);
+    $router->post('/parametres', [ParametreController::class, 'enregistrer'], $admin);
+    $router->post('/parametres/types', [ParametreController::class, 'ajouterType'], $admin);
+    $router->post('/parametres/types/{id}', [ParametreController::class, 'modifierType'], $admin);
+    $router->get('/journal', [JournalController::class, 'index'], $admin);
+    $router->get('/journal/export.csv', [JournalController::class, 'exporter'], $admin);
 };

@@ -22,10 +22,8 @@ Le score de priorité et l'optimisation des tournées (plus proche voisin puis 2
 |---|---|
 | Backend | PHP 8.2 natif, architecture MVC maison |
 | Base de données | MySQL 8 |
-| Back-office web | Vues PHP, Leaflet, Chart.js |
+| Back-office web | Vues PHP, Leaflet, graphiques SVG |
 | Mobile | React Native avec Expo |
-
-Les écrans et la carte du back-office ne sont pas tous codés : voir l'avancement.
 
 ## Avancement
 
@@ -35,7 +33,7 @@ Les écrans et la carte du back-office ne sont pas tous codés : voir l'avanceme
 | 2 | Signalement côté habitant | Codé, à essayer sur un téléphone |
 | 3 | Back-office : validation et carte | Fait en local, à valider |
 | 4 | Tournées et application agent | Codé et testé en local ; application agent à essayer sur un téléphone |
-| 5 | Notifications, statistiques, administration | À venir |
+| 5 | Notifications, statistiques, administration | Codé et testé en local ; push à essayer avec une application construite |
 | 6 | Sécurité, recette, mise en production | À venir |
 
 ## Démarrer

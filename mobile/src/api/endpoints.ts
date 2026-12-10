@@ -74,7 +74,8 @@ export const verifierCode = (telephone: string, code: string) =>
     json: { telephone, code, consentement: true },
   });
 
-export const deconnexion = () => appeler<null>('/auth/deconnexion', { methode: 'POST' });
+export const deconnexion = (jetonPush: string | null) =>
+  appeler<null>('/auth/deconnexion', { methode: 'POST', json: jetonPush ? { jeton_push: jetonPush } : undefined });
 export const moi = () => appeler<Utilisateur>('/moi');
 export const modifierProfil = (champs: { nom?: string; prenoms?: string; quartier_id?: number }) =>
   appeler<Utilisateur>('/moi', { methode: 'PATCH', json: champs });

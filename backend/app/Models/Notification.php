@@ -8,13 +8,46 @@ use App\Core\Database;
 
 final class Notification
 {
-    public static function inserer(int $utilisateurId, ?int $signalementId, string $titre, string $message): void
-    {
+    public static function inserer(
+        int $utilisateurId,
+        ?int $signalementId,
+        string $titre,
+        string $message,
+        string $canal = 'interne'
+    ): int {
         Database::requete(
-            "INSERT INTO notifications (utilisateur_id, signalement_id, canal, titre, message, cree_le)
-             VALUES (?, ?, 'interne', ?, ?, ?)",
-            [$utilisateurId, $signalementId, $titre, $message, gmdate('Y-m-d H:i:s')]
+            'INSERT INTO notifications (utilisateur_id, signalement_id, canal, titre, message, cree_le)
+             VALUES (?, ?, ?, ?, ?, ?)',
+            [$utilisateurId, $signalementId, $canal, $titre, $message, gmdate('Y-m-d H:i:s')]
         );
+
+        return (int) Database::pdo()->lastInsertId();
+    }
+
+    /**
+     * Push pas encore partis, a un appareil actif d'un compte actif.
+     *
+     * @param ?list<int> $ids null = tous ceux de la periode [depuis, jusque]
+     */
+    public static function aEnvoyer(?array $ids, string $depuis, string $jusque): array
+    {
+        $sql = "SELECT n.id, n.signalement_id, n.titre, n.message, a.jeton_push
+                FROM notifications n
+                JOIN utilisateurs u ON u.id = n.utilisateur_id AND u.statut = 'actif'
+                JOIN appareils_push a ON a.utilisateur_id = n.utilisateur_id AND a.actif = 1
+                WHERE n.canal = 'push' AND n.envoye = 0 AND n.cree_le >= ? AND n.cree_le <= ?";
+        $params = [$depuis, $jusque];
+        if ($ids !== null) {
+            $sql .= ' AND n.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+            array_push($params, ...$ids);
+        }
+
+        return Database::requete($sql . ' ORDER BY n.id LIMIT 500', $params)->fetchAll();
+    }
+
+    public static function marquerEnvoyee(int $id): void
+    {
+        Database::requete('UPDATE notifications SET envoye = 1 WHERE id = ?', [$id]);
     }
 
     public static function pour(int $utilisateurId, int $limite = 50): array

@@ -32,6 +32,16 @@ npx expo start
 Ouvrir avec Expo Go (même version de SDK que le projet). En local (`SMS_DRIVER=log`), le code de
 connexion est écrit dans `backend/storage/logs/sms.log`.
 
+## Notifications push
+
+Elles **ne fonctionnent pas dans Expo Go** (retirées sur Android depuis le SDK 53) : l'application les ignore
+alors sans erreur, et l'écran « Notifications » reste disponible. Pour les recevoir :
+
+1. Créer un compte sur expo.dev, puis `npx eas-cli login` et `npx eas-cli init` (ajoute l'identifiant du projet à `app.json`).
+2. Android : créer un projet Firebase, ajouter `google-services.json` et la clé FCM dans EAS (guide Expo « FCM credentials »).
+3. Construire un « development build » : `npx expo install expo-dev-client`, puis `npx eas-cli build --profile development --platform android`.
+4. Côté serveur, mettre `PUSH_DRIVER=expo` dans `backend/.env`.
+
 ## Carte
 
 La carte est une page Leaflet affichée dans une WebView (`src/components/Carte.tsx`). Leaflet est copié

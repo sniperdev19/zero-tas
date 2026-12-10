@@ -115,6 +115,19 @@ Hypothèses prises en phase 4, à confirmer :
 41. **Tas reporté** : tant qu'il est `impossible`, il n'est pas proposé comme doublon ; un habitant peut le signaler à nouveau.
 42. **Tournée jamais démarrée** : le jour passé, ses signalements restent « Assignés » jusqu'à ce que le superviseur l'annule.
 
+Hypothèses prises en phase 5, à confirmer :
+
+43. **Droits** (répond au point 10) : Utilisateurs, Paramètres et Journal sont réservés à l'admin ; Statistiques est ouvert au superviseur (sa commune et le hors zone) et à l'admin.
+44. **Push à la création** : l'habitant reçoit aussi « Signalement envoyé » à la création (`phase.md`). Push seulement avec une application construite (pas Expo Go) ; les accusés de réception d'Expo ne sont pas relus.
+45. **Suspension et réactivation** : la réactivation remet à zéro le compteur de rejets. Un admin ne peut ni se suspendre, ni suspendre le dernier admin actif. L'admin ne modifie pas le profil ni le numéro d'un habitant.
+46. **Comptes** : l'admin crée les superviseurs et les administrateurs avec un mot de passe provisoire, à changer à la première connexion web. Pas de changement de rôle.
+47. **Statistiques** : portent sur les signalements créés dans la période (30 jours par défaut, un an au plus). Barres des délais : rouge au-delà de 3 jours, orange au-delà de 2. Le délai moyen n'est pas comparé à la période précédente.
+48. **Exports CSV** : sans nom ni téléphone des habitants, mais avec commentaire, repère et position. Chaque export est journalisé.
+49. **Rappels** : un signalement en attente depuis plus de 48 h déclenche chaque jour une notification aux superviseurs.
+50. **Purge** : les photos (avant et après) sont supprimées `retention_photos_mois` mois après ramassage ; les autres statuts les gardent. Le journal d'audit n'est pas purgé : la conservation « 3 ans » (`securite.md` §6) demanderait de lever les déclencheurs.
+51. **Graphiques** (répond au point 31) : SVG dessiné par le serveur, sans Chart.js.
+52. **Non faits** : cloche de notifications web, « Supprimer mon compte » et anonymisation (point 19, mentionnée par la maquette web/11), évolution du délai (web/12).
+
 ## 6. Données de contrôle (tests de référence)
 
 ### 6.1 Score de priorité (voir `architecture.md` §5.1)
@@ -149,6 +162,11 @@ Résultats attendus (boucle dépôt → … → dépôt, distance de Haversine) 
 
 SIG-2026-00055 (validé, Dioulakro) est en 6.8300, -5.2700. Un nouveau signalement en 6.83015, -5.27015 est à **23,5 m** : il doit être proposé comme doublon (seuil 30 m). Un signalement à plus de 30 m, ou un signalement déjà `ramasse`, ne l'est pas.
 
+### 6.4 Taux de ramassage (phase 5)
+
+8 signalements créés dans la période : 3 `ramasse` (après 1, 2 et 3 jours), 1 `valide`, 1 `assigne`, 1 `impossible`, 1 `rejete`, 1 `en_attente`.
+Attendu : 8 signalés, 6 validés, 3 ramassés, **taux 50 %**, **délai moyen 2,0 j**, 1 rejeté ou doublon.
+
 ## 7. Glossaire métier
 
 | Terme | Sens |
@@ -174,3 +192,4 @@ SIG-2026-00055 (validé, Dioulakro) est en 6.8300, -5.2700. Un nouveau signaleme
 | 10/12/2026 | Claude Code | Phase 2 : services Photo, Quartier, Doublon, Priorité, Signalement ; routes habitant ; connexion SMS ; application Expo (écrans habitant 01–12) ; 33 tests PHPUnit OK, types et export Android OK. Pas encore essayé sur un téléphone. Push reporté à la phase 5. | Essai sur téléphone, « Supprimer mon compte », puis phase 3. |
 | 10/12/2026 | Claude Code | Phase 3 : tableau de bord, liste filtrable, fiche avec décisions, carte Leaflet, quartiers et import GeoJSON ; suspension après trop de rejets ; 48 tests PHPUnit OK. Phase 2 commitée et poussée (branche `phase-2`). | Essai du back-office par Sniper, puis phase 4. |
 | 10/12/2026 | Claude Code | Phase 4 : tournées optimisées (web/06 à 08), équipes et comptes agents (web/10), connexion et écrans agent (01 à 08) avec file d'envoi hors connexion ; migration `20261210_1200` ; correction : le motif d'une décision n'était pas enregistré dans l'historique depuis la phase 3 ; 66 tests PHPUnit OK, types et export Android OK. Écrans agent pas encore essayés sur un téléphone. | Essai agent sur téléphone, puis phase 5. |
+| 10/12/2026 | Claude Code | Phase 5 : notifications push (envoi côté serveur, enregistrement du téléphone), statistiques et exports CSV (web/12), utilisateurs (web/11), paramètres (web/13), journal d'audit (web/14), changement de mot de passe web, tâches cron ; 82 tests PHPUnit OK, types, export Android et expo-doctor OK. Push jamais reçu sur un téléphone. | Compte Expo et Firebase pour essayer le push, puis phase 6. |

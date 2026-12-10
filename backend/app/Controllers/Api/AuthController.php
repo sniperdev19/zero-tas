@@ -8,6 +8,7 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Validator;
+use App\Models\Appareil;
 use App\Models\JetonApi;
 use App\Services\AuthService;
 use App\Services\ProfilService;
@@ -64,6 +65,10 @@ final class AuthController
 
     public function deconnecter(Request $requete): Response
     {
+        // Le telephone ne doit plus recevoir les notifications de ce compte.
+        if ($requete->champ('jeton_push') !== '') {
+            Appareil::desactiver($requete->champ('jeton_push'), (int) $requete->utilisateur['id']);
+        }
         JetonApi::revoquer((string) $requete->jetonBearer());
 
         return Response::succes(null);

@@ -10,6 +10,10 @@ $icones = [
     'equipes' => '<circle cx="9" cy="7" r="4"/><path d="M1 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M23 21v-2a4 4 0 0 0-3-3.9"/>',
     'carte' => '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>',
     'quartiers' => '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+    'utilisateurs' => '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>',
+    'statistiques' => '<path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-3"/>',
+    'parametres' => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.100 2.100M4.9 19.100 7 17M17 7l2.100-2.100"/>',
+    'journal' => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
 ];
 $liens = [
     'accueil' => ['/', 'Tableau de bord'],
@@ -18,7 +22,14 @@ $liens = [
     'tournees' => ['/tournees', 'Tournées'],
     'equipes' => ['/equipes', 'Équipes'],
     'quartiers' => ['/quartiers', 'Quartiers'],
+    'utilisateurs' => ['/utilisateurs', 'Utilisateurs'],
+    'statistiques' => ['/statistiques', 'Statistiques'],
+    'parametres' => ['/parametres', 'Paramètres'],
+    'journal' => ['/journal', "Journal d'audit"],
 ];
+if ($utilisateur['role'] !== 'admin') {
+    unset($liens['utilisateurs'], $liens['parametres'], $liens['journal']);
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -41,6 +52,7 @@ $liens = [
     </div>
     <nav>
         <?php foreach ($liens as $cle => [$chemin, $libelle]): ?>
+        <?php if ($cle === 'quartiers'): ?><p>Administration</p><?php endif ?>
         <a href="<?= View::url($chemin) ?>"<?= $menu === $cle ? ' class="actif" aria-current="page"' : '' ?>>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $icones[$cle] ?></svg>
             <span><?= View::e($libelle) ?></span>
@@ -50,6 +62,7 @@ $liens = [
     </nav>
     <div class="compte">
         <p><strong><?= View::e($utilisateur['prenoms'] . ' ' . $utilisateur['nom']) ?></strong><span><?= View::e($utilisateur['role_libelle']) ?></span></p>
+        <p><a href="<?= View::url('/mot-de-passe') ?>">Mot de passe</a></p>
         <form method="post" action="<?= View::url('/deconnexion') ?>">
             <?= Csrf::champ() ?>
             <button type="submit">Se déconnecter</button>

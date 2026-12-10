@@ -24,6 +24,11 @@ final class AuthWeb
         }
         $requete->utilisateur = $utilisateur;
 
+        // Mot de passe provisoire : rien d'autre tant qu'il n'est pas change.
+        if ($utilisateur['doit_changer_mot_de_passe'] && !in_array($requete->chemin, ['/mot-de-passe', '/deconnexion'], true)) {
+            return Response::redirection('/mot-de-passe');
+        }
+
         return $suite($requete);
     }
 }

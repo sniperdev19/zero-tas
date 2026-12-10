@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\Request;
+use App\Models\Appareil;
 use App\Models\Equipe;
 use App\Models\JetonApi;
 use App\Models\Utilisateur;
@@ -103,6 +104,7 @@ final class EquipeService
         $agent = $this->agent($utilisateur, $agentId);
         Utilisateur::definirMotDePasse((int) $agent['id'], $this->hacher($motDePasse), true);
         JetonApi::revoquerTous((int) $agent['id']);
+        Appareil::desactiverTous((int) $agent['id']);
         $this->journaliser($utilisateur, 'utilisateur.mot_de_passe', 'utilisateurs', $agentId, null, null, $requete);
     }
 
@@ -115,6 +117,7 @@ final class EquipeService
         Utilisateur::definirStatut($agentId, $statut);
         if ($statut === 'suspendu') {
             JetonApi::revoquerTous($agentId);
+            Appareil::desactiverTous($agentId);
         }
         $this->journaliser(
             $utilisateur,

@@ -32,6 +32,15 @@ final class Response
         return new self($contenu, 200, ['Content-Type' => 'image/jpeg']);
     }
 
+    /** Fichier a telecharger. Le nom est fabrique par le serveur, jamais par le visiteur. */
+    public static function csv(string $contenu, string $nom): self
+    {
+        return new self($contenu, 200, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $nom . '"',
+        ]);
+    }
+
     public static function succes(mixed $donnees, int $statut = 200): self
     {
         return self::json(['ok' => true, 'data' => $donnees], $statut);

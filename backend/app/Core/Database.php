@@ -9,6 +9,29 @@ use PDO;
 final class Database
 {
     private static ?PDO $pdo = null;
+    /** @var list<callable> a executer une fois la transaction validee */
+    private static array $suites = [];
+
+    /** Differe un effet exterieur (push) : jamais avant la validation, jamais si elle echoue (cycle.md). */
+    public static function apresValidation(callable $suite): void
+    {
+        if (self::pdo()->inTransaction()) {
+            self::$suites[] = $suite;
+
+            return;
+        }
+        self::executer($suite);
+    }
+
+    private static function executer(callable $suite): void
+    {
+        try {
+            $suite();
+        } catch (\Throwable $e) {
+            // L'action est deja enregistree : un envoi rate ne doit pas la faire echouer.
+            Logger::erreur($e);
+        }
+    }
 
     public static function pdo(): PDO
     {
@@ -43,13 +66,24 @@ final class Database
         $pdo = self::pdo();
         $point = $pdo->inTransaction() ? 'sp_' . ++$niveau : null;
         $point === null ? $pdo->beginTransaction() : $pdo->exec("SAVEPOINT $point");
+        if ($point === null) {
+            self::$suites = [];
+        }
+        $avant = count(self::$suites);
 
         try {
             $resultat = $travail();
-            $point === null ? $pdo->commit() : $pdo->exec("RELEASE SAVEPOINT $point");
+            if ($point === null) {
+                $pdo->commit();
+                [$suites, self::$suites] = [self::$suites, []];
+                array_map(self::executer(...), $suites);
+            } else {
+                $pdo->exec("RELEASE SAVEPOINT $point");
+            }
 
             return $resultat;
         } catch (\Throwable $e) {
+            array_splice(self::$suites, $avant);
             // Apres un interblocage, MySQL a deja annule la transaction.
             try {
                 $point === null ? $pdo->rollBack() : $pdo->exec("ROLLBACK TO SAVEPOINT $point");

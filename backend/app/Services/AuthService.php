@@ -188,6 +188,14 @@ final class AuthService
     /** Ferme toutes les sessions et en rouvre une : retourne le nouveau jeton. */
     public function changerMotDePasse(array $utilisateur, string $actuel, string $nouveau, Request $requete): string
     {
+        $this->remplacerMotDePasse($utilisateur, $actuel, $nouveau, $requete);
+
+        return $this->jeton((int) $utilisateur['id'], $requete);
+    }
+
+    /** Verifie l'ancien, enregistre le nouveau et revoque les jetons mobiles. */
+    public function remplacerMotDePasse(array $utilisateur, string $actuel, string $nouveau, Request $requete): void
+    {
         $id = (int) $utilisateur['id'];
         if (!password_verify($actuel, $utilisateur['mot_de_passe'] ?? self::hacheFactice())) {
             throw HttpException::validation(['actuel' => 'Mot de passe actuel incorrect.']);
@@ -203,8 +211,6 @@ final class AuthService
         Utilisateur::definirMotDePasse($id, $hache);
         JetonApi::revoquerTous($id);
         $this->audit->enregistrer('utilisateur.mot_de_passe', 'utilisateurs', $id, utilisateurId: $id, requete: $requete);
-
-        return $this->jeton($id, $requete);
     }
 
     private function jeton(int $utilisateurId, Request $requete): string

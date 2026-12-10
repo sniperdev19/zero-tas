@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\Request;
+use App\Models\Appareil;
 use App\Models\JetonApi;
 use App\Models\Photo;
 use App\Models\Referentiel;
@@ -266,6 +267,7 @@ final class SignalementService
             return;
         }
         JetonApi::revoquerTous($habitantId);
+        Appareil::desactiverTous($habitantId);
         $this->audit->enregistrer(
             'utilisateur.suspendre',
             'utilisateurs',
@@ -416,6 +418,13 @@ final class SignalementService
                 $id,
                 'Nouveau signalement',
                 'Nouveau signalement ' . ($quartier === null ? 'hors zone' : 'à ' . $quartier['nom']) . " ($reference)."
+            );
+
+            $this->notifications->notifier(
+                [$habitantId],
+                $id,
+                'Signalement envoyé',
+                "$reference est en cours de vérification."
             );
 
             return $this->resume(Signalement::parId($id));
