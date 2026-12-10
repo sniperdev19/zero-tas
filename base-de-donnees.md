@@ -2,6 +2,7 @@
 
 > Dictionnaire **généré automatiquement** à partir de `zero_tas.sql` (MariaDB 10.11.14) le 10/12/2026.
 > Ne pas modifier ce fichier à la main : modifier le `.sql`, recharger la base, puis relancer le script de génération.
+> Exception du 10/12/2026 (migration `20261210_1200`) : le script de génération n'est pas dans le dépôt, la colonne `utilisateurs.doit_changer_mot_de_passe` et les paramètres du dépôt ont été ajoutés à la main.
 
 ## Vue d'ensemble
 
@@ -127,6 +128,8 @@ Paramètres fonctionnels (délais, rayons, plafonds).
 | `description` | varchar(255) | non |  |  | À quoi sert le paramètre |
 | `modifie_le` | datetime | non | current_timestamp() |  | Dernière modification |
 
+Dépôt des véhicules (départ et retour des tournées) : `depot_libelle`, `depot_lat`, `depot_lng`.
+
 ### `equipes`
 
 Équipes de ramassage.
@@ -165,6 +168,7 @@ Comptes de tous les acteurs.
 | `telephone` | varchar(20) | non |  |  | Numéro au format +225XXXXXXXXXX (identifiant de connexion mobile) |
 | `email` | varchar(150) | oui |  |  | Email (obligatoire pour superviseur et admin) |
 | `mot_de_passe` | varchar(255) | oui |  |  | Hachage Argon2id/bcrypt — NULL pour les habitants (connexion par code SMS) |
+| `doit_changer_mot_de_passe` | tinyint(1) | non | 0 |  | 1 si le mot de passe doit être changé à la prochaine connexion |
 | `quartier_id` | int(10) unsigned | oui |  | FK → `quartiers.id` (SET NULL) | Quartier de résidence déclaré (habitant) |
 | `equipe_id` | int(10) unsigned | oui |  | FK → `equipes.id` (SET NULL) | Équipe de l'agent |
 | `commune_id` | smallint(5) unsigned | oui |  | FK → `communes.id` (SET NULL) | Commune gérée (superviseur) |

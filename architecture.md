@@ -73,7 +73,7 @@ zero-tas/
     ├── app/                    # expo-router
     │   ├── (auth)/             # bienvenue, telephone, code
     │   ├── (habitant)/         # accueil, signaler, mes-signalements, signalement/[id], notifications, profil
-    │   └── (agent)/            # tournee, etapes, etape/[id], ramasse, impossible, fin, profil
+    │   └── (agent)/            # tournee, etapes, historique, agent-profil, etape/[id], ramasse/[id], impossible/[id], fin
     ├── src/api/                # client.ts (fetch + jeton), endpoints.ts
     ├── src/components/         # Bouton, CarteSignalement, BadgeStatut, Carte, ...
     ├── src/store/              # session, file d'envoi locale
@@ -89,6 +89,7 @@ zero-tas/
 | POST | `/auth/code` | public | Envoie un code SMS au numéro (limite 3/heure/numéro). |
 | POST | `/auth/verifier` | public | Vérifie le code, crée le compte habitant si besoin, renvoie le jeton. |
 | POST | `/auth/connexion` | public | Connexion agent : téléphone + mot de passe → jeton. |
+| POST | `/auth/mot-de-passe` | agent | Change le mot de passe, ferme les autres sessions, renvoie un nouveau jeton. |
 | POST | `/auth/deconnexion` | connecté | Révoque le jeton. |
 | GET | `/moi` · PATCH `/moi` | connecté | Profil (nom, prénoms, quartier). |
 | GET | `/referentiels` | connecté | Types de déchets, quartiers, paramètres utiles à l'app. |
@@ -103,7 +104,9 @@ zero-tas/
 | POST | `/agent/tournees/{id}/demarrer` | agent | Passe la tournée en `en_cours`. |
 | POST | `/agent/etapes/{id}/fait` | agent | Photo après obligatoire → étape `fait`, signalement `ramasse`. |
 | POST | `/agent/etapes/{id}/impossible` | agent | Motif obligatoire → étape `impossible`, signalement `impossible`. |
-| POST | `/agent/tournees/{id}/terminer` | agent | Clôture la tournée. |
+| POST | `/agent/tournees/{id}/terminer` | agent | Clôture la tournée ; les étapes non traitées redeviennent à planifier. |
+| GET | `/agent/signalements/{id}/photo?type=avant\|apres` | agent | Photo d'un signalement des tournées de son équipe. |
+| GET | `/agent/bilan` | agent | Chiffres du mois et dernières tournées de l'équipe. |
 | GET | `/notifications` · POST `/notifications/{id}/lu` · POST `/notifications/lu` (tout lire) | connecté | Notifications de l'utilisateur. |
 | POST | `/appareils` | connecté | Enregistre le jeton push. |
 
@@ -119,11 +122,13 @@ Format des réponses : `{ "ok": true, "data": … }` ou `{ "ok": false, "erreur"
 | `GET /signalements` (filtres statut, quartier, type, dates) | superviseur, admin | `web/03-signalements` |
 | `GET /signalements/{id}`, `…/photo` | superviseur, admin | `web/04-detail-signalement` |
 | `POST /signalements/{id}/valider`, `…/rejeter`, `…/doublon` | superviseur | `web/04-detail-signalement` |
+| `POST /signalements/{id}/revalider` (après « impossible ») | superviseur | `web/04-detail-signalement` |
 | `GET /carte`, `/carte/donnees` (JSON) | superviseur, admin | `web/05-carte` |
 | `GET /tournees` ; `GET/POST /tournees/nouvelle` | superviseur | `web/06-tournees`, `web/07-nouvelle-tournee` |
 | `GET /tournees/{id}` ; `POST …/planifier`, `…/annuler` | superviseur | `web/08-detail-tournee` |
 | `GET /quartiers`, `/quartiers/donnees` ; `POST /quartiers`, `/quartiers/{id}`, `/quartiers/importer` | admin (superviseur en lecture) | `web/09-quartiers` |
-| `GET/POST /equipes` | superviseur, admin | `web/10-equipes` |
+| `GET/POST /equipes`, `POST /equipes/{id}`, `/equipes/{id}/agents` | superviseur, admin | `web/10-equipes` |
+| `POST /agents/{id}/mot-de-passe`, `/agents/{id}/statut` | superviseur, admin | `web/10-equipes` |
 | `GET/POST /utilisateurs` | admin | `web/11-utilisateurs` |
 | `GET /statistiques` ; `GET /statistiques/export.csv` | superviseur, admin | `web/12-statistiques` |
 | `GET/POST /parametres` (types de déchets, paramètres) | admin | `web/13-parametres` |
@@ -150,6 +155,8 @@ public function calculer(array $s, array $p): int
 Contrôle : `memoire.md` §6.1 (A = 85, B = 85, C = 10 ; B avant A).
 
 ### 5.2 TourneeService — tournée optimisée
+
+L'ordre de passage est calculé par `ItineraireService` (service pur) ; `TourneeService` gère la préparation et l'exécution.
 
 1. Le superviseur choisit l'équipe et la date. Le service propose les signalements `valide` des quartiers de l'équipe, triés par priorité, dans la limite de `equipes.capacite_signalements`.
 2. **Optimisation** : plus proche voisin depuis le dépôt, puis amélioration **2-opt** jusqu'à ce qu'aucun échange ne raccourcisse la boucle.

@@ -82,7 +82,7 @@ Hypothèses prises en phase 2, à confirmer :
 14. **Inscription** : nom et prénoms restent vides à la première connexion ; l'habitant les ajoute depuis son profil.
 15. **Photos des autres** : visibles seulement une fois le tas modéré (`valide` ou `assigne`).
 16. **Confirmation** : on ne confirme pas son propre signalement ; la notification ne nomme pas le voisin (la maquette habitant/11 affiche un nom).
-17. **Connexion SMS** : réservée aux habitants ; le lien « connexion agent » est masqué jusqu'à la phase 4.
+17. **Connexion SMS** : réservée aux habitants ; les agents passent par « Je suis un agent de ramassage » (phase 4).
 18. **Photo de la galerie** (maquette habitant/05) : la position enregistrée est celle du téléphone à l'envoi, pas celle de la prise de vue. À garder ?
 19. **Supprimer mon compte** (maquette habitant/12) : pas encore fait ; demande un compte « Anonyme » dans la base (migration).
 20. **Tuiles de carte en production** : `tile.openstreetmap.org` convient aux essais et à un faible trafic ; fournisseur de tuiles à choisir.
@@ -101,6 +101,19 @@ Hypothèses prises en phase 3, à confirmer :
 30. **Score de priorité** : les points d'ancienneté ne s'ajoutent qu'à la validation ou à une confirmation tant que le recalcul de nuit (phase 5) n'existe pas.
 31. **Graphique du tableau de bord** : dessiné en SVG par le serveur, sans Chart.js (prévu pour les statistiques ?).
 32. **Reporté à plus tard** : export CSV, cloche de notifications web, « Nouvelle tournée » et tournées sur la carte (phases 4 et 5).
+
+Hypothèses prises en phase 4, à confirmer :
+
+33. **Ramassage impossible** (répond au point 9) : le signalement passe en `impossible` (`architecture.md` §6) ; le superviseur le remet en « Validé » depuis sa fiche. La note de la maquette web/08 (retour automatique) n'est pas suivie.
+34. **Fin de tournée avec des étapes restantes** (maquette agent/03) : les signalements non traités redeviennent « Validé ».
+35. **Une seule tournée planifiée ou en cours par équipe et par jour.** Les brouillons sont libres ; un signalement devient « Assigné » à la planification seulement. L'agent ne démarre que le jour prévu.
+36. **Tas hors zone** : jamais proposés dans une tournée, faute d'équipe.
+37. **Dépôt** : un seul, dans la table `parametres` (`depot_*`), modifiable à l'écran en phase 5.
+38. **Mots de passe agents** (répond en partie au point 11) : mot de passe provisoire fixé par le superviseur, changement obligatoire à la première connexion. La remarque de l'agent est gardée dans l'historique du signalement.
+39. **Non faits** : feuille de route PDF, chef d'équipe, distance parcourue, photo facultative sur « impossible », durée de trajet estimée, ajout ou retrait d'une étape d'une tournée planifiée (il faut l'annuler et la refaire).
+40. **File d'envoi hors connexion** : si le serveur refuse un envoi (tournée annulée entre-temps, par exemple), il est abandonné, signalé à l'agent, et la fin de tournée en attente est retirée. Limite : si un coéquipier termine la tournée alors qu'un ramassage attend encore sur ce téléphone, la photo est perdue et le signalement reste « Validé ».
+41. **Tas reporté** : tant qu'il est `impossible`, il n'est pas proposé comme doublon ; un habitant peut le signaler à nouveau.
+42. **Tournée jamais démarrée** : le jour passé, ses signalements restent « Assignés » jusqu'à ce que le superviseur l'annule.
 
 ## 6. Données de contrôle (tests de référence)
 
@@ -160,3 +173,4 @@ SIG-2026-00055 (validé, Dioulakro) est en 6.8300, -5.2700. Un nouveau signaleme
 | 10/12/2026 | Claude Code | Phase 1 : base chargée sur MySQL 8 ; script déplacé dans `backend/database/` ; socle MVC, middlewares, `AuditService`, `GET /api/v1/referentiels`, connexion web (mot de passe + SMS simulé), `bin/cron.php init-admin` ; 18 tests PHPUnit OK. | Reste de la phase 0 (Git, VPS de test, projet Expo) et validation sur VPS ; puis phase 2. |
 | 10/12/2026 | Claude Code | Phase 2 : services Photo, Quartier, Doublon, Priorité, Signalement ; routes habitant ; connexion SMS ; application Expo (écrans habitant 01–12) ; 33 tests PHPUnit OK, types et export Android OK. Pas encore essayé sur un téléphone. Push reporté à la phase 5. | Essai sur téléphone, « Supprimer mon compte », puis phase 3. |
 | 10/12/2026 | Claude Code | Phase 3 : tableau de bord, liste filtrable, fiche avec décisions, carte Leaflet, quartiers et import GeoJSON ; suspension après trop de rejets ; 48 tests PHPUnit OK. Phase 2 commitée et poussée (branche `phase-2`). | Essai du back-office par Sniper, puis phase 4. |
+| 10/12/2026 | Claude Code | Phase 4 : tournées optimisées (web/06 à 08), équipes et comptes agents (web/10), connexion et écrans agent (01 à 08) avec file d'envoi hors connexion ; migration `20261210_1200` ; correction : le motif d'une décision n'était pas enregistré dans l'historique depuis la phase 3 ; 66 tests PHPUnit OK, types et export Android OK. Écrans agent pas encore essayés sur un téléphone. | Essai agent sur téléphone, puis phase 5. |

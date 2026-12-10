@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Linking, StyleSheet } from 'react-native';
+import { Linking } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { API_URL } from '../api/client';
@@ -14,9 +14,14 @@ const ORIGINE = API_URL.match(/^https?:\/\/[^/]+/)?.[0] ?? '';
 export function Carte({ position, tas }: { position: Position; tas: Voisin[] }) {
   const html = useMemo(() => pageCarte(position, tas), [position, tas]);
 
+  return <CarteHtml html={html} />;
+}
+
+/** Page Leaflet affichee dans une WebView. */
+export function CarteHtml({ html, hauteur = 220 }: { html: string; hauteur?: number }) {
   return (
     <WebView
-      style={styles.carte}
+      style={{ height: hauteur, flexGrow: 0 }}
       source={{ html, baseUrl: `${ORIGINE}/` }}
       applicationNameForUserAgent="ZeroTas/1.0"
       nestedScrollEnabled
@@ -31,5 +36,3 @@ export function Carte({ position, tas }: { position: Position; tas: Voisin[] }) 
     />
   );
 }
-
-const styles = StyleSheet.create({ carte: { height: 220 } });

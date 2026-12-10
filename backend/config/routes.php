@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Controllers\Api\AgentController;
 use App\Controllers\Api\AuthController as AuthApiController;
 use App\Controllers\Api\NotificationController;
 use App\Controllers\Api\ProfilController;
@@ -12,6 +13,8 @@ use App\Controllers\Web\CarteController;
 use App\Controllers\Web\QuartierController;
 use App\Controllers\Web\SignalementController as SignalementWebController;
 use App\Controllers\Web\DashboardController;
+use App\Controllers\Web\EquipeController;
+use App\Controllers\Web\TourneeController;
 use App\Core\Router;
 
 return static function (Router $router): void {
@@ -22,6 +25,19 @@ return static function (Router $router): void {
     $router->post('/api/v1/auth/code', [AuthApiController::class, 'demanderCode'], ['debit:auth']);
     $router->post('/api/v1/auth/verifier', [AuthApiController::class, 'verifier'], ['debit:auth']);
     $router->post('/api/v1/auth/deconnexion', [AuthApiController::class, 'deconnecter'], ['auth.api', 'debit:api']);
+
+    // Agent : connexion par mot de passe
+    $router->post('/api/v1/auth/connexion', [AuthApiController::class, 'connexion'], ['debit:auth']);
+    $router->post('/api/v1/auth/mot-de-passe', [AuthApiController::class, 'motDePasse'], ['auth.api', 'role:agent', 'debit:auth']);
+
+    $agent = ['auth.api', 'role:agent', 'debit:api'];
+    $router->get('/api/v1/agent/tournee-du-jour', [AgentController::class, 'tourneeDuJour'], $agent);
+    $router->post('/api/v1/agent/tournees/{id}/demarrer', [AgentController::class, 'demarrer'], $agent);
+    $router->post('/api/v1/agent/tournees/{id}/terminer', [AgentController::class, 'terminer'], $agent);
+    $router->post('/api/v1/agent/etapes/{id}/fait', [AgentController::class, 'fait'], $agent);
+    $router->post('/api/v1/agent/etapes/{id}/impossible', [AgentController::class, 'impossible'], $agent);
+    $router->get('/api/v1/agent/signalements/{id}/photo', [AgentController::class, 'photo'], $agent);
+    $router->get('/api/v1/agent/bilan', [AgentController::class, 'bilan'], $agent);
 
     // Profil et notifications
     $connecte = ['auth.api', 'debit:api'];
@@ -60,6 +76,19 @@ return static function (Router $router): void {
     $router->post('/signalements/{id}/valider', [SignalementWebController::class, 'valider'], $decision);
     $router->post('/signalements/{id}/rejeter', [SignalementWebController::class, 'rejeter'], $decision);
     $router->post('/signalements/{id}/doublon', [SignalementWebController::class, 'doublon'], $decision);
+    $router->post('/signalements/{id}/revalider', [SignalementWebController::class, 'revalider'], $decision);
+    $router->get('/tournees', [TourneeController::class, 'liste'], $lecture);
+    $router->get('/tournees/nouvelle', [TourneeController::class, 'nouvelle'], $decision);
+    $router->post('/tournees/nouvelle', [TourneeController::class, 'enregistrer'], $decision);
+    $router->get('/tournees/{id}', [TourneeController::class, 'voir'], $lecture);
+    $router->post('/tournees/{id}/planifier', [TourneeController::class, 'planifier'], $decision);
+    $router->post('/tournees/{id}/annuler', [TourneeController::class, 'annuler'], $decision);
+    $router->get('/equipes', [EquipeController::class, 'index'], $lecture);
+    $router->post('/equipes', [EquipeController::class, 'creer'], $lecture);
+    $router->post('/equipes/{id}', [EquipeController::class, 'modifier'], $lecture);
+    $router->post('/equipes/{id}/agents', [EquipeController::class, 'ajouterAgent'], $lecture);
+    $router->post('/agents/{id}/mot-de-passe', [EquipeController::class, 'motDePasse'], $lecture);
+    $router->post('/agents/{id}/statut', [EquipeController::class, 'statut'], $lecture);
     $router->get('/carte', [CarteController::class, 'index'], $lecture);
     $router->get('/carte/donnees', [CarteController::class, 'donnees'], $lecture);
     $router->get('/quartiers', [QuartierController::class, 'index'], $lecture);

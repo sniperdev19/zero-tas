@@ -110,6 +110,7 @@ CREATE TABLE utilisateurs (
   telephone      VARCHAR(20)  NOT NULL COMMENT 'Numéro au format +225XXXXXXXXXX (identifiant de connexion mobile)',
   email          VARCHAR(150) NULL COMMENT 'Email (obligatoire pour superviseur et admin)',
   mot_de_passe   VARCHAR(255) NULL COMMENT 'Hachage Argon2id/bcrypt — NULL pour les habitants (connexion par code SMS)',
+  doit_changer_mot_de_passe TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 si le mot de passe doit être changé à la prochaine connexion',
   quartier_id    INT UNSIGNED NULL COMMENT 'Quartier de résidence déclaré (habitant)',
   equipe_id      INT UNSIGNED NULL COMMENT 'Équipe de l''agent',
   commune_id     SMALLINT UNSIGNED NULL COMMENT 'Commune gérée (superviseur)',
@@ -376,6 +377,9 @@ INSERT INTO types_dechets (code, libelle, poids_priorite, couleur_hex) VALUES
  ('caniveau',    'Caniveau bouché',          20, '#F08714');
 
 INSERT INTO parametres (cle, valeur, description) VALUES
+ ('depot_libelle', 'Garage municipal', 'Nom du point de départ et de retour des tournées'),
+ ('depot_lat', '6.8190', 'Latitude du dépôt des véhicules'),
+ ('depot_lng', '-5.2740', 'Longitude du dépôt des véhicules'),
  ('rayon_doublon_m',            '30',  'Distance en mètres sous laquelle un nouveau signalement est proposé comme doublon'),
  ('fenetre_doublon_jours',      '7',   'Seuls les signalements ouverts de moins de N jours sont comparés pour les doublons'),
  ('max_signalements_jour',      '5',   'Nombre maximum de signalements par habitant et par jour'),

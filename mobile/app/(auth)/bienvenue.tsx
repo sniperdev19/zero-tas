@@ -26,6 +26,7 @@ export default function Bienvenue() {
         Prends une photo, ta position est ajoutée toute seule. Les équipes de ramassage s'en occupent et tu es prévenu quand c'est propre.
       </Texte>
       <Bouton titre="Commencer" onPress={() => router.push('/telephone')} />
+      <Bouton titre="Je suis un agent de ramassage" variante="lien" onPress={() => router.push('/agent')} />
     </SafeAreaView>
   );
 }

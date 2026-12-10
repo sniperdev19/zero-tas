@@ -24,6 +24,7 @@ final class ProfilService
             'nom' => $u['nom'],
             'prenoms' => $u['prenoms'],
             'telephone' => $u['telephone'],
+            'changement_requis' => (bool) $u['doit_changer_mot_de_passe'],
             'quartier_id' => $u['quartier_id'] === null ? null : (int) $u['quartier_id'],
             'notifications_non_lues' => Notification::nonLues($id),
             'totaux' => Signalement::totauxHabitant($id),

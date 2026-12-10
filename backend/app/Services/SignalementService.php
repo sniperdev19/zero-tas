@@ -16,6 +16,13 @@ use App\Models\Utilisateur;
 final class SignalementService
 {
     private const RAYON_PROCHES_M = 500;
+    /** Transitions autorisees (architecture.md §6). */
+    private const TRANSITIONS = [
+        'en_attente' => ['valide', 'rejete', 'doublon'],
+        'valide' => ['assigne'],
+        'assigne' => ['ramasse', 'impossible', 'valide'],
+        'impossible' => ['valide'],
+    ];
     private const PARAMETRES_PRIORITE = [
         'priorite_points_par_jour', 'priorite_plafond_jours', 'priorite_points_confirmation',
         'priorite_plafond_confirmations', 'priorite_bonus_taille',
@@ -152,13 +159,17 @@ final class SignalementService
             }
 
             $doublonDe = $origine === null ? null : (int) $origine['id'];
-            Signalement::decider($id, $statut, $auteur, $motif, $doublonDe);
-            Signalement::historiser(
-                $id,
-                'en_attente',
+            $this->changerStatut(
+                $s,
                 $statut,
                 $auteur,
-                $origine === null ? $motif : "Rattaché à {$origine['reference']}"
+                $origine === null ? $motif : "Rattaché à {$origine['reference']}",
+                [
+                    'valide_par' => $auteur,
+                    'valide_le' => gmdate('Y-m-d H:i:s'),
+                    'motif_rejet' => $motif,
+                    'doublon_de_id' => $doublonDe,
+                ]
             );
 
             $apres = ['statut' => $statut];
@@ -193,6 +204,56 @@ final class SignalementService
             if ($statut === 'rejete') {
                 $this->compterRejet((int) $s['habitant_id'], $auteur, $requete);
             }
+        });
+    }
+
+    /**
+     * Seul point d'entree d'un changement de statut : transition controlee et historique.
+     * A appeler dans une transaction, avec le signalement lu sous verrou ; l'appelant journalise et notifie.
+     */
+    public function changerStatut(
+        array $signalement,
+        string $statut,
+        int $auteur,
+        ?string $commentaire = null,
+        array $colonnes = []
+    ): void {
+        if (!in_array($statut, self::TRANSITIONS[$signalement['statut']] ?? [], true)) {
+            throw HttpException::regleMetier("Le signalement {$signalement['reference']} a déjà changé de statut.");
+        }
+        $id = (int) $signalement['id'];
+        Signalement::modifierStatut($id, $statut, $colonnes);
+        Signalement::historiser($id, $signalement['statut'], $statut, $auteur, $commentaire);
+    }
+
+    /** Un tas reporte par un agent repasse « validé » pour etre replanifie. */
+    public function revalider(array $superviseur, int $id, Request $requete): void
+    {
+        Database::transaction(function () use ($superviseur, $id, $requete): void {
+            $auteur = (int) $superviseur['id'];
+            $s = Signalement::dansPortee($id, $this->commune($superviseur), true)
+                ?? throw HttpException::introuvable();
+            if ($s['statut'] !== 'impossible') {
+                throw HttpException::regleMetier('Seul un signalement reporté peut être remis en « validé ».');
+            }
+            $this->changerStatut($s, 'valide', $auteur, 'Remis à planifier', ['motif_rejet' => null]);
+            $score = $this->priorite->calculer($s, Referentiel::parametres(self::PARAMETRES_PRIORITE));
+            Signalement::definirScore($id, $score);
+            $this->audit->enregistrer(
+                'signalement.revalider',
+                'signalements',
+                $id,
+                ['statut' => 'impossible'],
+                ['statut' => 'valide', 'score_priorite' => $score],
+                $auteur,
+                $requete
+            );
+            $this->notifications->notifier(
+                [$s['habitant_id']],
+                $id,
+                'Ramassage à replanifier',
+                "Ton signalement {$s['reference']} sera replanifié."
+            );
         });
     }
 

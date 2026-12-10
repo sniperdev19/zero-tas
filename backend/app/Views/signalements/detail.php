@@ -49,7 +49,14 @@ $points = array_map(static fn (array $v): array => [
             <?php if ($s['statut'] !== 'en_attente'): ?>
                 <?php if ($s['motif_rejet']): ?><p>Motif : <?= View::e($s['motif_rejet']) ?></p><?php endif ?>
                 <?php if ($origine !== null): ?><p>Rattaché à <a href="<?= View::url('/signalements/' . $origine['id']) ?>"><?= View::e($origine['reference']) ?></a></p><?php endif ?>
+                <?php if ($s['statut'] === 'impossible' && $utilisateur['role'] === 'superviseur'): ?>
+                <form method="post" action="<?= View::url("/signalements/$id/revalider") ?>">
+                    <?= Csrf::champ() ?>
+                    <button class="btn plein large" type="submit">Remettre en « Validé » pour replanifier</button>
+                </form>
+                <?php else: ?>
                 <p class="discret">Ce signalement a déjà été traité.</p>
+                <?php endif ?>
             <?php elseif ($utilisateur['role'] !== 'superviseur'): ?>
                 <p class="discret">La décision revient au superviseur de la commune.</p>
             <?php else: ?>

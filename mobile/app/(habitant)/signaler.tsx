@@ -1,6 +1,5 @@
 import { Feather } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
@@ -11,15 +10,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Position } from '../../src/api/endpoints';
 import { Bouton, Texte } from '../../src/components/ui';
 import { garderBrouillon } from '../../src/store/brouillon';
+import { compresser } from '../../src/photo';
 import { couleurs } from '../../src/theme';
-
-/** Compression avant envoi : 1600 px de large au plus, JPEG. */
-async function compresser(uri: string, largeur: number): Promise<string> {
-  const traitement = ImageManipulator.manipulate(uri);
-  if (largeur > 1600) traitement.resize({ width: 1600 });
-  const image = await traitement.renderAsync();
-  return (await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 })).uri;
-}
 
 export default function Signaler() {
   const router = useRouter();

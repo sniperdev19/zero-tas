@@ -149,6 +149,69 @@ final class AuthService
         ];
     }
 
+    /** « 07 00 00 00 05 » devient « +2250700000005 ». */
+    public static function normaliserTelephone(string $telephone): string
+    {
+        $telephone = preg_replace('/[\s.\-]/', '', $telephone);
+
+        return preg_match('/^\d{10}$/D', $telephone) ? '+225' . $telephone : $telephone;
+    }
+
+    /**
+     * Connexion agent : telephone et mot de passe. Null sans preciser la cause.
+     * @return array{jeton: string, utilisateur_id: int}|null
+     */
+    public function connecterAgent(string $telephone, string $motDePasse, Request $requete): ?array
+    {
+        $u = Utilisateur::parTelephone($telephone);
+        $correct = password_verify($motDePasse, $u['mot_de_passe'] ?? self::hacheFactice());
+        $verrouille = $u !== null && $u['verrouille_jusqua'] !== null
+            && $u['verrouille_jusqua'] > gmdate('Y-m-d H:i:s');
+
+        if ($u === null || !$correct || $verrouille || $u['statut'] !== 'actif' || $u['role'] !== 'agent') {
+            // Seul un compte agent compte l'echec : sinon on verrouillerait la connexion web d'un superviseur.
+            if ($u !== null && $u['role'] === 'agent' && !$correct && !$verrouille) {
+                Utilisateur::compterEchec((int) $u['id'], self::MAX_ECHECS, self::VERROU_MINUTES);
+            }
+            $this->audit->enregistrer('auth.echec', 'utilisateurs', $u['id'] ?? null, requete: $requete);
+
+            return null;
+        }
+
+        $id = (int) $u['id'];
+        Utilisateur::connexionReussie($id);
+        $this->audit->enregistrer('auth.connexion', 'utilisateurs', $id, utilisateurId: $id, requete: $requete);
+
+        return ['jeton' => $this->jeton($id, $requete), 'utilisateur_id' => $id];
+    }
+
+    /** Ferme toutes les sessions et en rouvre une : retourne le nouveau jeton. */
+    public function changerMotDePasse(array $utilisateur, string $actuel, string $nouveau, Request $requete): string
+    {
+        $id = (int) $utilisateur['id'];
+        if (!password_verify($actuel, $utilisateur['mot_de_passe'] ?? self::hacheFactice())) {
+            throw HttpException::validation(['actuel' => 'Mot de passe actuel incorrect.']);
+        }
+        if ($actuel === $nouveau) {
+            throw HttpException::validation(['nouveau' => 'Choisis un mot de passe différent de l\'actuel.']);
+        }
+        try {
+            $hache = $this->hacherMotDePasse($nouveau);
+        } catch (HttpException $e) {
+            throw HttpException::validation(['nouveau' => $e->getMessage()]);
+        }
+        Utilisateur::definirMotDePasse($id, $hache);
+        JetonApi::revoquerTous($id);
+        $this->audit->enregistrer('utilisateur.mot_de_passe', 'utilisateurs', $id, utilisateurId: $id, requete: $requete);
+
+        return $this->jeton($id, $requete);
+    }
+
+    private function jeton(int $utilisateurId, Request $requete): string
+    {
+        return JetonApi::creer($utilisateurId, mb_substr(mb_scrub($requete->entete('user-agent')), 0, 120));
+    }
+
     public function hacherMotDePasse(string $motDePasse): string
     {
         if (mb_strlen($motDePasse) < 10) {

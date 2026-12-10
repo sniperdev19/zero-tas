@@ -72,6 +72,18 @@
                 .addTo(carte));
             repere(ici, div.dataset.couleur, '#1b1d22').addTo(carte);
         },
+        tournee(carte, div) {
+            const { depot, points } = JSON.parse(div.dataset.trajet);
+            const marque = (p, texte, classe, nom) => L.marker([p.lat, p.lng], {
+                icon: L.divIcon({ html: element('span', texte), className: `rang ${classe}`, iconSize: [28, 28] }),
+                title: nom,
+            }).addTo(carte);
+            const boucle = [depot, ...points, depot].map((p) => [p.lat, p.lng]);
+            const trace = L.polyline(boucle, { color: '#00965A', weight: 4, opacity: 0.7 }).addTo(carte);
+            marque(depot, 'D', 'depot', depot.nom);
+            points.forEach((p) => marque(p, p.rang, p.etat, p.reference));
+            carte.fitBounds(trace.getBounds(), { padding: [30, 30] });
+        },
         quartiers(carte, div) {
             charger(div.dataset.source).then((quartiers) => {
                 const tout = L.featureGroup().addTo(carte);

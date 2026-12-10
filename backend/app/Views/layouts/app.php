@@ -6,6 +6,8 @@ use App\Core\View;
 $icones = [
     'accueil' => '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
     'signalements' => '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    'tournees' => '<path d="M1 3h15v13H1zM16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+    'equipes' => '<circle cx="9" cy="7" r="4"/><path d="M1 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M23 21v-2a4 4 0 0 0-3-3.9"/>',
     'carte' => '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>',
     'quartiers' => '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
 ];
@@ -13,6 +15,8 @@ $liens = [
     'accueil' => ['/', 'Tableau de bord'],
     'signalements' => ['/signalements', 'Signalements'],
     'carte' => ['/carte', 'Carte'],
+    'tournees' => ['/tournees', 'Tournées'],
+    'equipes' => ['/equipes', 'Équipes'],
     'quartiers' => ['/quartiers', 'Quartiers'],
 ];
 ?>

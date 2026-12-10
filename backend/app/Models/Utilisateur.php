@@ -98,12 +98,31 @@ final class Utilisateur
         );
     }
 
-    public static function definirMotDePasse(int $id, string $hache): void
+    /** @param bool $aChanger mot de passe provisoire, fixe par un superviseur */
+    public static function definirMotDePasse(int $id, string $hache, bool $aChanger = false): void
     {
         Database::requete(
-            'UPDATE utilisateurs SET mot_de_passe = ?, echecs_connexion = 0, verrouille_jusqua = NULL WHERE id = ?',
-            [$hache, $id]
+            'UPDATE utilisateurs SET mot_de_passe = ?, doit_changer_mot_de_passe = ?, echecs_connexion = 0,
+                verrouille_jusqua = NULL WHERE id = ?',
+            [$hache, (int) $aChanger, $id]
         );
+    }
+
+    public static function creerAgent(string $nom, string $prenoms, string $telephone, int $equipeId, string $hache): int
+    {
+        Database::requete(
+            "INSERT INTO utilisateurs
+                (role_id, nom, prenoms, telephone, mot_de_passe, doit_changer_mot_de_passe, equipe_id, cree_le)
+             SELECT id, ?, ?, ?, ?, 1, ?, ? FROM roles WHERE code = 'agent'",
+            [$nom, $prenoms, $telephone, $hache, $equipeId, gmdate('Y-m-d H:i:s')]
+        );
+
+        return (int) Database::pdo()->lastInsertId();
+    }
+
+    public static function definirStatut(int $id, string $statut): void
+    {
+        Database::requete('UPDATE utilisateurs SET statut = ? WHERE id = ?', [$statut, $id]);
     }
 
 

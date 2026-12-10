@@ -34,7 +34,7 @@ Les écrans et la carte du back-office ne sont pas tous codés : voir l'avanceme
 | 1 | Socle backend et base de données | Fait en local, à valider sur un serveur de test |
 | 2 | Signalement côté habitant | Codé, à essayer sur un téléphone |
 | 3 | Back-office : validation et carte | Fait en local, à valider |
-| 4 | Tournées et application agent | À venir |
+| 4 | Tournées et application agent | Codé et testé en local ; application agent à essayer sur un téléphone |
 | 5 | Notifications, statistiques, administration | À venir |
 | 6 | Sécurité, recette, mise en production | À venir |
 

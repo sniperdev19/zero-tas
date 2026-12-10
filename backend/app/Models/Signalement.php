@@ -152,13 +152,40 @@ final class Signalement
         ];
     }
 
-    public static function historiser(int $id, ?string $ancien, string $nouveau, ?int $auteur): void
-    {
+    public static function historiser(
+        int $id,
+        ?string $ancien,
+        string $nouveau,
+        ?int $auteur,
+        ?string $commentaire = null
+    ): void {
         Database::requete(
-            'INSERT INTO historique_statuts (signalement_id, ancien_statut, nouveau_statut, auteur_id, cree_le)
-             VALUES (?, ?, ?, ?, ?)',
-            [$id, $ancien, $nouveau, $auteur, gmdate('Y-m-d H:i:s')]
+            'INSERT INTO historique_statuts
+                (signalement_id, ancien_statut, nouveau_statut, auteur_id, commentaire, cree_le)
+             VALUES (?, ?, ?, ?, ?, ?)',
+            [$id, $ancien, $nouveau, $auteur, $commentaire, gmdate('Y-m-d H:i:s')]
         );
+    }
+
+    /** Reserve a SignalementService::changerStatut : seul point d'entree des changements de statut. */
+    public static function modifierStatut(int $id, string $statut, array $colonnes): void
+    {
+        $autorisees = ['valide_par', 'valide_le', 'motif_rejet', 'doublon_de_id', 'ramasse_par', 'ramasse_le'];
+        $colonnes = array_intersect_key($colonnes, array_flip($autorisees));
+        $affectations = array_map(static fn (string $c): string => ", $c = ?", array_keys($colonnes));
+        Database::requete(
+            'UPDATE signalements SET statut = ?' . implode('', $affectations) . ' WHERE id = ?',
+            [$statut, ...array_values($colonnes), $id]
+        );
+    }
+
+    /** @return list<int> habitants qui ont confirme le tas */
+    public static function confirmateurs(int $id): array
+    {
+        return array_map('intval', Database::requete(
+            'SELECT habitant_id FROM signalement_confirmations WHERE signalement_id = ?',
+            [$id]
+        )->fetchAll(\PDO::FETCH_COLUMN));
     }
 
     public static function historique(int $id): array
@@ -222,15 +249,6 @@ final class Signalement
 
         return Database::requete(self::SELECT . " WHERE s.reference = ? AND $sql", [$reference, ...$params])
             ->fetch() ?: null;
-    }
-
-    public static function decider(int $id, string $statut, int $auteurId, ?string $motif, ?int $doublonDe): void
-    {
-        Database::requete(
-            'UPDATE signalements SET statut = ?, valide_par = ?, valide_le = ?, motif_rejet = ?, doublon_de_id = ?
-             WHERE id = ?',
-            [$statut, $auteurId, gmdate('Y-m-d H:i:s'), $motif, $doublonDe, $id]
-        );
     }
 
     /** @return array{0: string, 1: array} condition SQL et parametres */

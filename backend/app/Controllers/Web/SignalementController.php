@@ -24,6 +24,7 @@ final class SignalementController extends PageWeb
         'valide' => ['Validés', ['valide']],
         'assigne' => ['Assignés', ['assigne']],
         'ramasse' => ['Ramassés', ['ramasse']],
+        'impossible' => ['Reportés', ['impossible']],
         'ecartes' => ['Rejetés / doublons', ['rejete', 'doublon']],
     ];
 
@@ -84,6 +85,12 @@ final class SignalementController extends PageWeb
     {
         return $this->decider($requete, 'Signalement marqué comme doublon.', static fn (SignalementService $s, int $id) =>
             $s->marquerDoublon($requete->utilisateur, $id, $requete->champ('reference'), $requete));
+    }
+
+    public function revalider(Request $requete): Response
+    {
+        return $this->decider($requete, 'Signalement remis à planifier.', static fn (SignalementService $s, int $id) =>
+            $s->revalider($requete->utilisateur, $id, $requete));
     }
 
     public function photo(Request $requete): Response

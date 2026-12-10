@@ -12,6 +12,14 @@ php bin/cron.php init-admin admin@zerotas.ci
 php bin/cron.php init-admin superviseur@zerotas.ci
 ```
 
+Base déjà installée : appliquer les nouveaux fichiers de `database/migrations/`, dans l'ordre des noms.
+
+```
+mysql -uroot --default-character-set=utf8mb4 zero_tas < database/migrations/20261210_1200_tournees_et_agents.sql
+```
+
+Un agent n'a pas de mot de passe au départ : le superviseur en définit un provisoire dans l'écran « Équipes ».
+
 ## Lancer
 
 - WAMP : http://localhost/PROJETS/zero-tas/backend/public/

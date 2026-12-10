@@ -1,7 +1,7 @@
 # Zéro Tas — application mobile
 
 React Native avec Expo (SDK 58). Les écrans habitant 01 à 12 suivent `maquettes/mobile/habitant/`.
-L'espace agent arrive en phase 4.
+L'espace agent s'ouvre par « Je suis un agent de ramassage » sur l'écran d'accueil (mot de passe provisoire donné par le superviseur) ; ses envois sont gardés sur le téléphone quand le réseau manque.
 
 ## Configurer
 

@@ -13,6 +13,7 @@ export type Utilisateur = {
   nom: string;
   prenoms: string;
   telephone: string;
+  changement_requis: boolean;
   quartier_id: number | null;
   notifications_non_lues: number;
   totaux: Totaux;
