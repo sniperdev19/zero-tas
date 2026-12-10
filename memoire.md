@@ -89,6 +89,19 @@ Hypothèses prises en phase 2, à confirmer :
 21. **Texte de confidentialité et conditions** : version provisoire dans l'application, à rédiger et faire valider.
 22. **npm audit (mobile)** : 3 alertes modérées dans l'outillage d'Expo (`@expo/fingerprint` → `minimatch`) ; le seul correctif proposé redescend à Expo 52. À revoir à la prochaine mise à jour d'Expo.
 
+Hypothèses prises en phase 3, à confirmer :
+
+23. **Taux de ramassage** : ramassés ÷ validés (glossaire §7), sur les signalements créés dans le mois. Les maquettes divisaient par les signalés.
+24. **Décisions** : valider, rejeter et marquer en doublon seulement depuis `en_attente`, par un superviseur. L'admin consulte sans décider (`securite.md` §2 : il voit tout).
+25. **Hors zone** : un tas sans quartier est visible et traitable par tous les superviseurs.
+26. **Doublon** : ne compte pas comme un rejet pour la suspension automatique. Les confirmations ne sont pas reportées sur le signalement d'origine.
+27. **Couleurs des repères** : remplissage = type de déchets (`phase.md`), contour = statut (maquette web/05).
+28. **Seuils d'affichage** : priorité haute à partir de 70, moyenne à partir de 40 ; taux par quartier rouge sous 60 %, orange jusqu'à 75 %.
+29. **Contours importés** : les signalements déjà enregistrés gardent leur quartier.
+30. **Score de priorité** : les points d'ancienneté ne s'ajoutent qu'à la validation ou à une confirmation tant que le recalcul de nuit (phase 5) n'existe pas.
+31. **Graphique du tableau de bord** : dessiné en SVG par le serveur, sans Chart.js (prévu pour les statistiques ?).
+32. **Reporté à plus tard** : export CSV, cloche de notifications web, « Nouvelle tournée » et tournées sur la carte (phases 4 et 5).
+
 ## 6. Données de contrôle (tests de référence)
 
 ### 6.1 Score de priorité (voir `architecture.md` §5.1)
@@ -146,3 +159,4 @@ SIG-2026-00055 (validé, Dioulakro) est en 6.8300, -5.2700. Un nouveau signaleme
 | 10/12/2026 | Claude (dossier) | Création du dossier : mémoire, agents, architecture, base de données (19 tables, script testé sur MariaDB 10.11), cycle, phases, sécurité, 34 maquettes (14 web, 12 habitant, 8 agent). | Phase 1 : socle PHP MVC + base de données (voir `phase.md`). |
 | 10/12/2026 | Claude Code | Phase 1 : base chargée sur MySQL 8 ; script déplacé dans `backend/database/` ; socle MVC, middlewares, `AuditService`, `GET /api/v1/referentiels`, connexion web (mot de passe + SMS simulé), `bin/cron.php init-admin` ; 18 tests PHPUnit OK. | Reste de la phase 0 (Git, VPS de test, projet Expo) et validation sur VPS ; puis phase 2. |
 | 10/12/2026 | Claude Code | Phase 2 : services Photo, Quartier, Doublon, Priorité, Signalement ; routes habitant ; connexion SMS ; application Expo (écrans habitant 01–12) ; 33 tests PHPUnit OK, types et export Android OK. Pas encore essayé sur un téléphone. Push reporté à la phase 5. | Essai sur téléphone, « Supprimer mon compte », puis phase 3. |
+| 10/12/2026 | Claude Code | Phase 3 : tableau de bord, liste filtrable, fiche avec décisions, carte Leaflet, quartiers et import GeoJSON ; suspension après trop de rejets ; 48 tests PHPUnit OK. Phase 2 commitée et poussée (branche `phase-2`). | Essai du back-office par Sniper, puis phase 4. |

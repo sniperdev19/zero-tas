@@ -117,11 +117,12 @@ Format des réponses : `{ "ok": true, "data": … }` ou `{ "ok": false, "erreur"
 | `POST /deconnexion` | connecté | — |
 | `GET /` | superviseur, admin | `web/02-tableau-de-bord` |
 | `GET /signalements` (filtres statut, quartier, type, dates) | superviseur, admin | `web/03-signalements` |
-| `GET /signalements/{id}` ; `POST …/valider`, `…/rejeter`, `…/doublon` | superviseur | `web/04-detail-signalement` |
-| `GET /carte` | superviseur, admin | `web/05-carte` |
+| `GET /signalements/{id}`, `…/photo` | superviseur, admin | `web/04-detail-signalement` |
+| `POST /signalements/{id}/valider`, `…/rejeter`, `…/doublon` | superviseur | `web/04-detail-signalement` |
+| `GET /carte`, `/carte/donnees` (JSON) | superviseur, admin | `web/05-carte` |
 | `GET /tournees` ; `GET/POST /tournees/nouvelle` | superviseur | `web/06-tournees`, `web/07-nouvelle-tournee` |
 | `GET /tournees/{id}` ; `POST …/planifier`, `…/annuler` | superviseur | `web/08-detail-tournee` |
-| `GET/POST /quartiers` | admin (superviseur en lecture) | `web/09-quartiers` |
+| `GET /quartiers`, `/quartiers/donnees` ; `POST /quartiers`, `/quartiers/{id}`, `/quartiers/importer` | admin (superviseur en lecture) | `web/09-quartiers` |
 | `GET/POST /equipes` | superviseur, admin | `web/10-equipes` |
 | `GET/POST /utilisateurs` | admin | `web/11-utilisateurs` |
 | `GET /statistiques` ; `GET /statistiques/export.csv` | superviseur, admin | `web/12-statistiques` |

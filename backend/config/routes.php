@@ -8,6 +8,9 @@ use App\Controllers\Api\ProfilController;
 use App\Controllers\Api\ReferentielController;
 use App\Controllers\Api\SignalementController;
 use App\Controllers\Web\AuthController;
+use App\Controllers\Web\CarteController;
+use App\Controllers\Web\QuartierController;
+use App\Controllers\Web\SignalementController as SignalementWebController;
 use App\Controllers\Web\DashboardController;
 use App\Core\Router;
 
@@ -44,5 +47,24 @@ return static function (Router $router): void {
     $router->get('/connexion/code', [AuthController::class, 'formulaireCode']);
     $router->post('/connexion/code', [AuthController::class, 'verifierCode'], ['debit:auth']);
     $router->post('/deconnexion', [AuthController::class, 'deconnecter'], ['auth.web']);
-    $router->get('/', [DashboardController::class, 'index'], ['auth.web', 'role:superviseur,admin']);
+
+    // Lecture : superviseur (sa commune) et admin. Decisions : superviseur. Quartiers : admin.
+    $lecture = ['auth.web', 'role:superviseur,admin', 'debit:web'];
+    $decision = ['auth.web', 'role:superviseur', 'debit:web'];
+    $admin = ['auth.web', 'role:admin', 'debit:web'];
+
+    $router->get('/', [DashboardController::class, 'index'], $lecture);
+    $router->get('/signalements', [SignalementWebController::class, 'liste'], $lecture);
+    $router->get('/signalements/{id}', [SignalementWebController::class, 'voir'], $lecture);
+    $router->get('/signalements/{id}/photo', [SignalementWebController::class, 'photo'], $lecture);
+    $router->post('/signalements/{id}/valider', [SignalementWebController::class, 'valider'], $decision);
+    $router->post('/signalements/{id}/rejeter', [SignalementWebController::class, 'rejeter'], $decision);
+    $router->post('/signalements/{id}/doublon', [SignalementWebController::class, 'doublon'], $decision);
+    $router->get('/carte', [CarteController::class, 'index'], $lecture);
+    $router->get('/carte/donnees', [CarteController::class, 'donnees'], $lecture);
+    $router->get('/quartiers', [QuartierController::class, 'index'], $lecture);
+    $router->get('/quartiers/donnees', [QuartierController::class, 'donnees'], $lecture);
+    $router->post('/quartiers', [QuartierController::class, 'ajouter'], $admin);
+    $router->post('/quartiers/importer', [QuartierController::class, 'importer'], $admin);
+    $router->post('/quartiers/{id}', [QuartierController::class, 'modifier'], $admin);
 };

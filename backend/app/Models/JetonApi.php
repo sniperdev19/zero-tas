@@ -56,4 +56,13 @@ final class JetonApi
 
         return Utilisateur::parId((int) $ligne['id']);
     }
+
+
+    public static function revoquerTous(int $utilisateurId): void
+    {
+        Database::requete(
+            'UPDATE jetons_api SET revoque_le = ? WHERE utilisateur_id = ? AND revoque_le IS NULL',
+            [gmdate('Y-m-d H:i:s'), $utilisateurId]
+        );
+    }
 }

@@ -105,4 +105,35 @@ final class Utilisateur
             [$hache, $id]
         );
     }
+
+
+    /** Compte un rejet et renvoie le total. */
+    public static function ajouterRejet(int $id): int
+    {
+        Database::requete(
+            'UPDATE utilisateurs SET nb_signalements_rejetes = nb_signalements_rejetes + 1 WHERE id = ?',
+            [$id]
+        );
+
+        return (int) Database::requete(
+            'SELECT nb_signalements_rejetes FROM utilisateurs WHERE id = ?',
+            [$id]
+        )->fetchColumn();
+    }
+
+    public static function suspendre(int $id): bool
+    {
+        return Database::requete(
+            "UPDATE utilisateurs SET statut = 'suspendu' WHERE id = ? AND statut = 'actif'",
+            [$id]
+        )->rowCount() === 1;
+    }
+
+    public static function admins(): array
+    {
+        return Database::requete(
+            "SELECT u.id FROM utilisateurs u JOIN roles r ON r.id = u.role_id
+             WHERE r.code = 'admin' AND u.statut = 'actif'"
+        )->fetchAll(\PDO::FETCH_COLUMN);
+    }
 }

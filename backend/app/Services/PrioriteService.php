@@ -35,4 +35,24 @@ final class PrioriteService
 
         return $signalements;
     }
+
+
+    /**
+     * Decomposition d'un score deja enregistre : l'anciennete est le reste,
+     * le total affiche est donc toujours celui de la liste.
+     */
+    public function detailler(array $s, array $p): array
+    {
+        $confirmations = min((int) $s['nb_confirmations'], (int) $p['priorite_plafond_confirmations'])
+            * (int) $p['priorite_points_confirmation'];
+        $taille = (int) (json_decode($p['priorite_bonus_taille'], true)[$s['taille']] ?? 0);
+        $type = (int) $s['poids_priorite'];
+
+        return [
+            'type' => $type,
+            'taille' => $taille,
+            'confirmations' => $confirmations,
+            'anciennete' => max(0, (int) $s['score_priorite'] - $type - $taille - $confirmations),
+        ];
+    }
 }

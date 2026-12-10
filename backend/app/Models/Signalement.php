@@ -12,24 +12,35 @@ final class Signalement
     /** Statuts d'un tas encore present. */
     public const OUVERTS = ['en_attente', 'valide', 'assigne'];
 
+    /** Portee du back-office : sa commune, plus les tas hors zone. */
+    private const DANS_COMMUNE = '(q.commune_id = ? OR s.quartier_id IS NULL)';
+
     private const SELECT = 'SELECT s.*, t.libelle AS type_libelle, t.couleur_hex, t.poids_priorite, q.nom AS quartier
                             FROM signalements s
                             JOIN types_dechets t ON t.id = s.type_dechet_id
                             LEFT JOIN quartiers q ON q.id = s.quartier_id';
 
-    /** @return array{signales: int, ramasses: int, delai_secondes: ?float} */
-    public static function chiffresDepuis(string $debut): array
+    /**
+     * Chiffres des signalements crees sur la periode [debut, fin[.
+     *
+     * @return array{signales: int, valides: int, ramasses: int, delai_secondes: ?float}
+     */
+    public static function chiffresDepuis(string $debut, string $fin = '9999-12-31', ?int $commune = null): array
     {
+        [$sql, $params] = self::portee($commune);
         $ligne = Database::requete(
             "SELECT COUNT(*) AS signales,
-                    COALESCE(SUM(statut = 'ramasse'), 0) AS ramasses,
-                    AVG(IF(statut = 'ramasse', TIMESTAMPDIFF(SECOND, cree_le, ramasse_le), NULL)) AS delai
-             FROM signalements WHERE cree_le >= ?",
-            [$debut]
+                    COALESCE(SUM(s.statut IN ('valide','assigne','ramasse','impossible')), 0) AS valides,
+                    COALESCE(SUM(s.statut = 'ramasse'), 0) AS ramasses,
+                    AVG(IF(s.statut = 'ramasse', TIMESTAMPDIFF(SECOND, s.cree_le, s.ramasse_le), NULL)) AS delai
+             FROM signalements s LEFT JOIN quartiers q ON q.id = s.quartier_id
+             WHERE s.cree_le >= ? AND s.cree_le < ? AND $sql",
+            [$debut, $fin, ...$params]
         )->fetch();
 
         return [
             'signales' => (int) $ligne['signales'],
+            'valides' => (int) $ligne['valides'],
             'ramasses' => (int) $ligne['ramasses'],
             'delai_secondes' => $ligne['delai'] === null ? null : (float) $ligne['delai'],
         ];
@@ -82,9 +93,20 @@ final class Signalement
     /** Signalements ouverts a moins de $rayonM, du plus proche au plus loin. */
     public static function ouvertsAutour(float $lat, float $lng, float $rayonM, ?string $depuis = null): array
     {
+        return self::autour($lat, $lng, $rayonM, self::OUVERTS, $depuis);
+    }
+
+    /** Signalements de ces statuts a moins de $rayonM, du plus proche au plus loin. */
+    public static function autour(
+        float $lat,
+        float $lng,
+        float $rayonM,
+        array $statuts,
+        ?string $depuis = null
+    ): array {
         [$dLat, $dLng] = Geo::boite($lat, $rayonM);
-        $marques = implode(',', array_fill(0, count(self::OUVERTS), '?'));
-        $params = [...self::OUVERTS, $lat - $dLat, $lat + $dLat, $lng - $dLng, $lng + $dLng];
+        $marques = implode(',', array_fill(0, count($statuts), '?'));
+        $params = [...$statuts, $lat - $dLat, $lat + $dLat, $lng - $dLng, $lng + $dLng];
         $sql = self::SELECT . " WHERE s.statut IN ($marques)
                 AND s.latitude BETWEEN ? AND ? AND s.longitude BETWEEN ? AND ?";
         if ($depuis !== null) {
@@ -180,5 +202,145 @@ final class Signalement
     public static function definirScore(int $id, int $score): void
     {
         Database::requete('UPDATE signalements SET score_priorite = ? WHERE id = ?', [$score, $id]);
+    }
+
+
+    /** @param ?int $commune null = toutes les communes (admin) */
+    public static function dansPortee(int $id, ?int $commune, bool $verrouiller = false): ?array
+    {
+        [$sql, $params] = self::portee($commune);
+
+        return Database::requete(
+            self::SELECT . " WHERE s.id = ? AND $sql" . ($verrouiller ? ' FOR UPDATE' : ''),
+            [$id, ...$params]
+        )->fetch() ?: null;
+    }
+
+    public static function parReference(string $reference, ?int $commune): ?array
+    {
+        [$sql, $params] = self::portee($commune);
+
+        return Database::requete(self::SELECT . " WHERE s.reference = ? AND $sql", [$reference, ...$params])
+            ->fetch() ?: null;
+    }
+
+    public static function decider(int $id, string $statut, int $auteurId, ?string $motif, ?int $doublonDe): void
+    {
+        Database::requete(
+            'UPDATE signalements SET statut = ?, valide_par = ?, valide_le = ?, motif_rejet = ?, doublon_de_id = ?
+             WHERE id = ?',
+            [$statut, $auteurId, gmdate('Y-m-d H:i:s'), $motif, $doublonDe, $id]
+        );
+    }
+
+    /** @return array{0: string, 1: array} condition SQL et parametres */
+    private static function portee(?int $commune): array
+    {
+        return $commune === null ? ['1 = 1', []] : [self::DANS_COMMUNE, [$commune]];
+    }
+
+    private static function filtrer(array $f, ?int $commune): array
+    {
+        [$sql, $params] = self::portee($commune);
+        $conditions = [$sql];
+        foreach (['quartier_id', 'type_dechet_id', 'taille'] as $colonne) {
+            if (!empty($f[$colonne])) {
+                $conditions[] = "s.$colonne = ?";
+                $params[] = $f[$colonne];
+            }
+        }
+        if (!empty($f['du'])) {
+            $conditions[] = 's.cree_le >= ?';
+            $params[] = $f['du'] . ' 00:00:00';
+        }
+        if (!empty($f['au'])) {
+            $conditions[] = 's.cree_le <= ?';
+            $params[] = $f['au'] . ' 23:59:59';
+        }
+        if (!empty($f['q'])) {
+            $conditions[] = '(s.reference LIKE ? OR q.nom LIKE ?)';
+            $motif = '%' . addcslashes($f['q'], '%_\\') . '%';
+            array_push($params, $motif, $motif);
+        }
+
+        return [implode(' AND ', $conditions), $params];
+    }
+
+    /** Nombre par statut, avec les memes filtres que la liste (hors statut). */
+    public static function compterParStatut(array $filtres, ?int $commune): array
+    {
+        [$sql, $params] = self::filtrer($filtres, $commune);
+
+        return array_map('intval', Database::requete(
+            "SELECT s.statut, COUNT(*) FROM signalements s
+             LEFT JOIN quartiers q ON q.id = s.quartier_id WHERE $sql GROUP BY s.statut",
+            $params
+        )->fetchAll(\PDO::FETCH_KEY_PAIR));
+    }
+
+    public static function lister(
+        array $filtres,
+        array $statuts,
+        string $tri,
+        ?int $commune,
+        int $limite,
+        int $decalage = 0
+    ): array {
+        [$sql, $params] = self::filtrer($filtres, $commune);
+        if ($statuts !== []) {
+            $sql .= ' AND s.statut IN (' . implode(',', array_fill(0, count($statuts), '?')) . ')';
+            array_push($params, ...$statuts);
+        }
+        // Liste blanche : le tri ne vient jamais tel quel de l'URL.
+        $ordre = $tri === 'date' ? 's.cree_le DESC, s.id DESC' : 's.score_priorite DESC, s.cree_le, s.id';
+
+        return Database::requete(
+            "SELECT s.*, t.libelle AS type_libelle, t.couleur_hex, t.poids_priorite, q.nom AS quartier,
+                    u.nom AS auteur_nom, u.prenoms AS auteur_prenoms
+             FROM signalements s
+             JOIN types_dechets t ON t.id = s.type_dechet_id
+             JOIN utilisateurs u ON u.id = s.habitant_id
+             LEFT JOIN quartiers q ON q.id = s.quartier_id
+             WHERE $sql ORDER BY $ordre LIMIT ? OFFSET ?",
+            [...$params, $limite, $decalage]
+        )->fetchAll();
+    }
+
+    /** Points de la carte : tas encore presents, et ramasses depuis $debutRamasses. */
+    public static function pourCarte(?int $commune, string $debutRamasses): array
+    {
+        [$sql, $params] = self::portee($commune);
+
+        return Database::requete(
+            self::SELECT . " WHERE $sql AND (s.statut IN ('en_attente','valide','assigne','impossible')
+                OR (s.statut = 'ramasse' AND s.ramasse_le >= ?))
+             ORDER BY s.cree_le DESC LIMIT 2000",
+            [...$params, $debutRamasses]
+        )->fetchAll();
+    }
+
+    public static function enAttenteDepuisAvant(string $limite, ?int $commune): int
+    {
+        [$sql, $params] = self::portee($commune);
+
+        return (int) Database::requete(
+            "SELECT COUNT(*) FROM signalements s LEFT JOIN quartiers q ON q.id = s.quartier_id
+             WHERE s.statut = 'en_attente' AND s.cree_le < ? AND $sql",
+            [$limite, ...$params]
+        )->fetchColumn();
+    }
+
+    /** Historique avec le nom des auteurs, confirmations comprises (back-office). */
+    public static function journalComplet(int $id): array
+    {
+        return Database::requete(
+            "SELECT h.nouveau_statut AS statut, h.commentaire, h.cree_le, u.nom, u.prenoms
+             FROM historique_statuts h LEFT JOIN utilisateurs u ON u.id = h.auteur_id WHERE h.signalement_id = ?
+             UNION ALL
+             SELECT 'confirmation', NULL, c.cree_le, u.nom, u.prenoms
+             FROM signalement_confirmations c JOIN utilisateurs u ON u.id = c.habitant_id WHERE c.signalement_id = ?
+             ORDER BY cree_le",
+            [$id, $id]
+        )->fetchAll();
     }
 }

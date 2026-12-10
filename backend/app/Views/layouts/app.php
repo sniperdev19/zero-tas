@@ -3,6 +3,18 @@
 use App\Core\Csrf;
 use App\Core\View;
 
+$icones = [
+    'accueil' => '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+    'signalements' => '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    'carte' => '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>',
+    'quartiers' => '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+];
+$liens = [
+    'accueil' => ['/', 'Tableau de bord'],
+    'signalements' => ['/signalements', 'Signalements'],
+    'carte' => ['/carte', 'Carte'],
+    'quartiers' => ['/quartiers', 'Quartiers'],
+];
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -11,6 +23,11 @@ use App\Core\View;
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= View::e($titre) ?> · Zéro Tas</title>
     <link rel="stylesheet" href="<?= View::url('/assets/css/app.css') ?>">
+    <?php if ($carte): ?>
+    <link rel="stylesheet" href="<?= View::url('/assets/vendor/leaflet/leaflet.css') ?>">
+    <script src="<?= View::url('/assets/vendor/leaflet/leaflet.js') ?>" defer></script>
+    <script src="<?= View::url('/assets/js/carte.js') ?>" defer></script>
+    <?php endif ?>
 </head>
 <body class="app">
 <aside class="menu">
@@ -18,7 +35,15 @@ use App\Core\View;
         <img src="<?= View::url('/assets/img/logo.svg') ?>" alt="" width="38" height="38">
         <p><strong>Zéro Tas</strong><span>Ma ville propre</span></p>
     </div>
-    <nav><a class="actif" href="<?= View::url('/') ?>">Tableau de bord</a></nav>
+    <nav>
+        <?php foreach ($liens as $cle => [$chemin, $libelle]): ?>
+        <a href="<?= View::url($chemin) ?>"<?= $menu === $cle ? ' class="actif" aria-current="page"' : '' ?>>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $icones[$cle] ?></svg>
+            <span><?= View::e($libelle) ?></span>
+            <?php if ($cle === 'signalements' && $enAttente > 0): ?><b title="En attente de validation"><?= View::e($enAttente) ?></b><?php endif ?>
+        </a>
+        <?php endforeach ?>
+    </nav>
     <div class="compte">
         <p><strong><?= View::e($utilisateur['prenoms'] . ' ' . $utilisateur['nom']) ?></strong><span><?= View::e($utilisateur['role_libelle']) ?></span></p>
         <form method="post" action="<?= View::url('/deconnexion') ?>">
@@ -28,8 +53,19 @@ use App\Core\View;
     </div>
 </aside>
 <main class="page">
-    <h1><?= View::e($titre) ?></h1>
-    <?= $contenu ?>
+    <header class="entete">
+        <div>
+            <h1><?= View::e($titre) ?></h1>
+            <?php if ($sousTitre !== null): ?><p><?= View::e($sousTitre) ?></p><?php endif ?>
+        </div>
+        <form action="<?= View::url('/signalements') ?>" role="search">
+            <input type="search" name="q" maxlength="80" placeholder="Rechercher (réf., quartier…)" aria-label="Rechercher un signalement">
+        </form>
+    </header>
+    <div class="contenu">
+        <?php if ($flash !== null): ?><p class="info" role="status"><?= View::e($flash) ?></p><?php endif ?>
+        <?= $contenu ?>
+    </div>
 </main>
 </body>
 </html>

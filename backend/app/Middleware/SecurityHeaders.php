@@ -12,7 +12,7 @@ final class SecurityHeaders
     public static function appliquer(Response $reponse): Response
     {
         $reponse->entetes += [
-            'Content-Security-Policy' => "default-src 'self'; img-src 'self' https://*.tile.openstreetmap.org data:; "
+            'Content-Security-Policy' => "default-src 'self'; img-src 'self' https://tile.openstreetmap.org data:; "
                 . "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',

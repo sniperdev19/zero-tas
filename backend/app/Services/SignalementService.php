@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\Request;
+use App\Models\JetonApi;
 use App\Models\Photo;
 use App\Models\Referentiel;
 use App\Models\Signalement;
@@ -98,6 +99,127 @@ final class SignalementService
 
             return ['nb_confirmations' => $nombre];
         });
+    }
+
+    public function valider(array $superviseur, int $id, Request $requete): void
+    {
+        $this->decider($superviseur, $id, 'valide', null, null, $requete);
+    }
+
+    public function rejeter(array $superviseur, int $id, string $motif, Request $requete): void
+    {
+        $motif = mb_scrub(trim($motif));
+        if ($motif === '' || mb_strlen($motif) > 255) {
+            throw HttpException::validation([
+                'motif' => $motif === '' ? 'Le motif est obligatoire pour un rejet.' : '255 caractères maximum.',
+            ]);
+        }
+        $this->decider($superviseur, $id, 'rejete', $motif, null, $requete);
+    }
+
+    public function marquerDoublon(array $superviseur, int $id, string $reference, Request $requete): void
+    {
+        $origine = Signalement::parReference(strtoupper(trim($reference)), $this->commune($superviseur));
+        if ($origine === null || (int) $origine['id'] === $id || in_array($origine['statut'], ['rejete', 'doublon'], true)) {
+            throw HttpException::validation([
+                'reference' => 'Indiquez la référence d\'un autre signalement, ni rejeté ni doublon.',
+            ]);
+        }
+        $this->decider($superviseur, $id, 'doublon', null, $origine, $requete);
+    }
+
+    /** Commune de la portee : null pour l'admin, qui voit tout. */
+    public function commune(array $utilisateur): ?int
+    {
+        return $utilisateur['role'] === 'admin' ? null : (int) $utilisateur['commune_id'];
+    }
+
+    /** Seul point d'entree des decisions : uniquement depuis « en attente ». */
+    private function decider(
+        array $superviseur,
+        int $id,
+        string $statut,
+        ?string $motif,
+        ?array $origine,
+        Request $requete
+    ): void {
+        Database::transaction(function () use ($superviseur, $id, $statut, $motif, $origine, $requete): void {
+            $auteur = (int) $superviseur['id'];
+            $s = Signalement::dansPortee($id, $this->commune($superviseur), true)
+                ?? throw HttpException::introuvable();
+            if ($s['statut'] !== 'en_attente') {
+                throw HttpException::regleMetier('Ce signalement a déjà été traité.');
+            }
+
+            $doublonDe = $origine === null ? null : (int) $origine['id'];
+            Signalement::decider($id, $statut, $auteur, $motif, $doublonDe);
+            Signalement::historiser(
+                $id,
+                'en_attente',
+                $statut,
+                $auteur,
+                $origine === null ? $motif : "Rattaché à {$origine['reference']}"
+            );
+
+            $apres = ['statut' => $statut];
+            if ($motif !== null) {
+                $apres['motif_rejet'] = $motif;
+            }
+            if ($doublonDe !== null) {
+                $apres['doublon_de_id'] = $doublonDe;
+            }
+            if ($statut === 'valide') {
+                $score = $this->priorite->calculer($s, Referentiel::parametres(self::PARAMETRES_PRIORITE));
+                Signalement::definirScore($id, $score);
+                $apres['score_priorite'] = $score;
+            }
+            $this->audit->enregistrer(
+                'signalement.' . ['valide' => 'valider', 'rejete' => 'rejeter', 'doublon' => 'doublon'][$statut],
+                'signalements',
+                $id,
+                ['statut' => 'en_attente'],
+                $apres,
+                $auteur,
+                $requete
+            );
+
+            [$titre, $message] = match ($statut) {
+                'valide' => ['Signalement validé', "Ton signalement {$s['reference']} est validé. Il passera dans une tournée."],
+                'rejete' => ['Signalement non retenu', "{$s['reference']} : $motif"],
+                'doublon' => ['Déjà signalé', "{$s['reference']} : ce tas était déjà signalé ({$origine['reference']})."],
+            };
+            $this->notifications->notifier([$s['habitant_id']], $id, $titre, $message);
+
+            if ($statut === 'rejete') {
+                $this->compterRejet((int) $s['habitant_id'], $auteur, $requete);
+            }
+        });
+    }
+
+    /** Anti-abus (securite.md §3) : suspension au seuil de rejets. */
+    private function compterRejet(int $habitantId, int $auteur, Request $requete): void
+    {
+        $total = Utilisateur::ajouterRejet($habitantId);
+        $seuil = (int) Referentiel::parametres(['seuil_suspension_rejets'])['seuil_suspension_rejets'];
+        if ($total < $seuil || !Utilisateur::suspendre($habitantId)) {
+            return;
+        }
+        JetonApi::revoquerTous($habitantId);
+        $this->audit->enregistrer(
+            'utilisateur.suspendre',
+            'utilisateurs',
+            $habitantId,
+            ['statut' => 'actif'],
+            ['statut' => 'suspendu', 'nb_signalements_rejetes' => $total],
+            $auteur,
+            $requete
+        );
+        $this->notifications->notifier(
+            Utilisateur::admins(),
+            null,
+            'Compte suspendu',
+            "Un compte habitant (n° $habitantId) a atteint $total signalements rejetés."
+        );
     }
 
     /** Detail reserve a l'auteur : tout autre compte recoit 404. */
